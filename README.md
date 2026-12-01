@@ -66,6 +66,45 @@ To solve the performance bottleneck, I upgraded to the **M5Stack Core2 for AWS**
 | **M5Stack CoreS3** | `boards/board_cores3.h` | `ESP32-S3` | No (BLE 5.0 only) | 320×240 | No | Yes (OPI PSRAM) |
 | **M5Stack ATOM Lite** | `boards/board_atom_lite.h` | `ESP32-PICO-D4` | Yes | No | 1× NeoPixel | No |
 
+### Hardware Modules Gallery
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <a href="https://docs.m5stack.com/en/core/core2_for_aws_v1.3"><img src="docs/images/core2_for_aws.webp" alt="M5Stack Core2 for AWS v1.3" width="180"></a><br>
+      <b>M5Stack Core2 for AWS v1.3</b><br>
+      <sub>Primary Controller (LEGO-compatible base)</sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="https://docs.m5stack.com/en/core/CoreS3"><img src="docs/images/cores3.webp" alt="M5Stack CoreS3" width="180"></a><br>
+      <b>M5Stack CoreS3</b><br>
+      <sub>ESP32-S3 Supported Board</sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="https://docs.m5stack.com/en/core/ATOM%20Lite"><img src="docs/images/atom_lite.webp" alt="M5Stack ATOM Lite" width="180"></a><br>
+      <b>M5Stack ATOM Lite</b><br>
+      <sub>Initial Proof of Concept</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <a href="https://docs.m5stack.com/en/base/lan_base"><img src="docs/images/lan_base_w5500.webp" alt="M5Stack LAN Base (W5500)" width="180"></a><br>
+      <b>M5Stack LAN Base (W5500)</b><br>
+      <sub>RJ45 10/100 Ethernet Base</sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="https://docs.m5stack.com/en/module/Module_Audio"><img src="docs/images/module_audio_es8388.webp" alt="M5Stack Module Audio (ES8388)" width="180"></a><br>
+      <b>M5Stack Module Audio (ES8388)</b><br>
+      <sub>Dual 3.5 mm Codec & Jack Detect</sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="https://docs.m5stack.com/en/module/Module_ASR"><img src="docs/images/module_asr_ci1302.webp" alt="M5Stack Module ASR (CI1302)" width="180"></a><br>
+      <b>M5Stack Module ASR (CI1302)</b><br>
+      <sub>Offline Voice Recognition Module</sub>
+    </td>
+  </tr>
+</table>
+
 ---
 
 ## 3. Core2 AWS Hardware Pinout
@@ -187,6 +226,8 @@ MP3Player/
 ├── .editorconfig                # UTF-8, LF, and 2-space indentation for GitHub & editors
 ├── .git-blame-ignore-revs       # Formatting-only commit ignore list for GitHub Blame
 ├── .clang-format                # Google/C++17 formatting rules (2-space indent, 120 cols)
+├── docs/
+│   └── images/                  # M5Stack hardware module photos embedded in README.md
 ├── mp3player/
 │   ├── mp3player.ino            # Arduino setup() / loop() entry point
 │   ├── boards/                  # Board profiles (board_core2_aws.h, board_cores3.h, board_atom_lite.h)

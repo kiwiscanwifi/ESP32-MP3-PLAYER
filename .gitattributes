@@ -33,4 +33,5 @@ mp3player/data/public/cdn/** linguist-vendored
 *.ico   binary
 *.mp3   binary
 *.bin   binary
+*.webp  binary
 *.woff2 binary
