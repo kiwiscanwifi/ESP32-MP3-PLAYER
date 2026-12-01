@@ -201,7 +201,14 @@ MP3Player/
 │   ├── diag_logger.h / serial_cli.h / psram_stream_buf.h / setup_portal.h
 │   ├── web_helpers.h / web_streaming.h / web_upload_ota.h / web_modules_api.h / web_api.h
 │   ├── partitions.csv           # 16 MB Dual-OTA + ~9.94 MB LittleFS partition table
-│   ├── data/                    # LittleFS root ("/" on ESP32): public/ (Web Root), config/ (Private DBs), library/ (MP3s), lang/, logs/
+│   ├── data/                    # LittleFS filesystem image (mounted at "/" on ESP32)
+│   │   ├── public/              # Web Studio HTTP root (index.html, setup.html, themes.json, gui_version.json)
+│   │   │   ├── resources/       # Modular Web GUI scripts, styles & assets (app.js, styles.css, music.js, etc.)
+│   │   │   └── cdn/             # Local offline copies of frontend libraries (lucide.min.js, tailwind-fallback.css)
+│   │   ├── config/              # Private API-only JSON DBs & *.example.json templates (config, alarms, schedules, playlists, BT, feeds, ASR)
+│   │   ├── library/             # User MP3 folders, folder cover art (cover.jpg/png) & per-folder playlist.json caches
+│   │   ├── lang/                # Runtime i18n JSON language packs (en.example.json template & <code>.json overrides)
+│   │   └── logs/                # Size-rotated diagnostic logs (hardware.log, startup.log, playback.log, system.log)
 │   ├── MP3_API.md               # Complete hardware, config, and HTTP REST API specification
 │   └── GUI_DEV_CHANGES.md       # Web GUI integration guide (/themes, /capabilities, X-Admin-Pin)
 └── mp3player_pio/               # PlatformIO hybrid build (Arduino + ESP-IDF, 8 MB PSRAM)
