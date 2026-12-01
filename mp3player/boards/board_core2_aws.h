@@ -1,13 +1,13 @@
 /**
  * @file board_core2_aws.h
- * Project: MP3-M5Stack-Core2-AWS
+ * Project: ESP32-MP3-PLAYER
  * @brief Hardware pinout and capability profile for M5Stack Core2 AWS v1.3.
  *
  * Dependencies: ESP32-D0WDQ6-V3, ILI9342C LCD, FT6336U Touch, NS4168 I2S,
  * optional W5500 LAN Base (CS=33, INT=35), ES8388 Module Audio (0x10/0x33),
  * CI1302 ASR (Port C UART RX=13, TX=14), and 10x SK6812 side LEDs (GPIO 25).
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
- * @see https://github.com/kiwiscanwifi/MP3-M5Stack-Core2-AWS
+ * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
  */
 #pragma once

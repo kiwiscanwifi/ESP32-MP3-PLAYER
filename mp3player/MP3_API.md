@@ -118,7 +118,7 @@ Serves `/index.html` from LittleFS, or falls back to built-in `PROGMEM` `SETUP_H
     - **Cold-Transfer A2DP Safeguard**: If BT music is actively playing (`isPlaying && !isAlarming && isBtConnected`), firmware saves `pausedFileOffset`, suspends A2DP (`ESP_A2D_MEDIA_CTRL_SUSPEND`), streams `/index.html`, restarts A2DP, and resumes playback at `pausedFileOffset`.
 
 #### `GET /setup`
-Streams `/setup.html.gz` or `/setup.html` from LittleFS when present (allowing full UI edits without recompiling firmware), or falls back to the minimal built-in `PROGMEM` rescue portal (`SETUP_HTML`) when LittleFS is empty.
+Streams `/public/setup.html.gz` or `/public/setup.html` from LittleFS when present (allowing full UI edits without recompiling firmware), or falls back to the minimal built-in `PROGMEM` rescue portal (`SETUP_HTML`) when LittleFS is empty.
 
 #### `GET /themes` & `POST /themes`
 Reads or updates `/themes.json` on LittleFS (used by both the Web GUI CSS and the physical LCD via `#RRGGBB` -> RGB565 conversion).
@@ -126,8 +126,8 @@ Reads or updates `/themes.json` on LittleFS (used by both the Web GUI CSS and th
 - **Validation & Security (`POST`)**: Requires `X-Admin-Pin` header (or `?pin=`) when `admin_pin` is set (`403 {"ok":false,"error":"Invalid PIN"}`), and requires a valid JSON object (`400 {"ok":false,"error":"Invalid JSON"}`).
 - **Live Apply**: Immediately runs `loadDisplayThemeLocked()`, refreshes `availableDisplayThemes` for `"cycle_theme"` gestures, and resets `displayLastRenderMs = 0` for an immediate LCD redraw (`200 {"ok":true}`).
 
-#### `GET /*.js` | `/*.css` | `/public/cdn/*` | `/cdn/*` | `/lang/*.json`
-Streams modular Web GUI assets and LittleFS language packs (`/lang/<code>.json`, `<path>.gz` preferred with `Content-Encoding: gzip` if present) with `ETag` and `Cache-Control: public, max-age=86400`, or `404 Not Found` if missing.
+#### `GET /*.js` | `/*.css` | `/resources/*` | `/public/cdn/*` | `/cdn/*` | `/lang/*.json`
+Streams modular Web GUI assets strictly from `/public/*` and `/public/resources/*` (with root-relative `/*.js` / `/*.css` falling back to `/public/resources/*`, and `/cdn/*` routed to `/public/cdn/*`) plus LittleFS language packs (`/lang/<code>.json`, `<path>.gz` preferred with `Content-Encoding: gzip` if present) with `ETag` and `Cache-Control: public, max-age=86400`, or `404 Not Found` if missing. Private JSON databases under `/config/*` (`config.json`, `alarms.json`, etc.) are never served as static files.
 
 #### `GET /languages`
 Returns the active firmware language and available language packs discovered under `/lang/*.json` on LittleFS (always including built-in `"en"`):
@@ -955,5 +955,5 @@ Open USB Serial with **`DTR = False, RTS = False`**:
 - [ble_gamepad.h](ble_gamepad.h) â€” Bluedroid BLE HID gamepad client
 - [partitions.csv](partitions.csv) â€” 16 MB Dual-OTA partition table
 - [platformio.ini](../mp3player_pio/platformio.ini) & [sdkconfig.defaults](../mp3player_pio/sdkconfig.defaults) â€” PlatformIO 8 MB PSRAM build configuration
-- [data/](data) â€” Modular LittleFS Web GUI (`index.html`, `setup.html`, `themes.json`, `gui_version.json`, `styles.css`, `app.js`, feature modules, `/cdn/*`)
+- [data/](data) — LittleFS 5-folder root: `public/` (Web Root), `config/` (API-only private JSON DBs + `*.example.json`), `library/` (user MP3s, album folders & cover art, mapped transparently to logical `/`..`/folder` API paths via `toLibraryFsPath()`), `lang/`, and `logs/`
 - [README.md](../README.md) & [GUI_DEV_CHANGES.md](GUI_DEV_CHANGES.md) â€” GitHub project overview and Web GUI integration handoff notes

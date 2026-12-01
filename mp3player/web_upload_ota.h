@@ -1,11 +1,11 @@
 /**
  * @file web_upload_ota.h
- * Project: MP3-M5Stack-Core2-AWS
+ * Project: ESP32-MP3-PLAYER
  * @brief LittleFS multipart file upload handler (POST /upload) and Dual-OTA firmware updater (POST /ota).
  *
  * Dependencies: Arduino.h, LittleFS.h, Update.h, web_helpers.h.
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
- * @see https://github.com/kiwiscanwifi/MP3-M5Stack-Core2-AWS
+ * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
  */
 #pragma once
@@ -48,15 +48,29 @@ void handleFileUpload() {
     }
     xSemaphoreTake(audioMutex, portMAX_DELAY);
 
-    bool uploadToRoot = (server.hasArg("root") && server.arg("root") != "0") || AppPaths::isWebGuiRootFile(safeName);
+    bool uploadToRoot = (server.hasArg("root") && server.arg("root") != "0") ||
+                        AppPaths::isWebGuiRootFile(safeName) ||
+                        AppPaths::isWebGuiResourceFile(safeName);
     String targetPath;
     if (AppPaths::isWebGuiCdnFile(safeName)) {
       ensureDirsExistLocked(AppPaths::DIR_CDN);
       targetPath = String(AppPaths::DIR_CDN) + "/" + safeName;
     } else if (uploadToRoot) {
-      targetPath = String("/") + safeName;
+      if (AppPaths::isWebGuiResourceFile(safeName) ||
+          safeName.endsWith(".js") || safeName.endsWith(".css") ||
+          safeName.endsWith(".svg") || safeName.endsWith(".ico") ||
+          safeName.endsWith(".png") || safeName.endsWith(".jpg") || safeName.endsWith(".jpeg")) {
+        ensureDirsExistLocked(AppPaths::DIR_RESOURCES);
+        targetPath = String(AppPaths::DIR_RESOURCES) + "/" + safeName;
+      } else if (AppPaths::isWebGuiRootFile(safeName)) {
+        ensureDirsExistLocked(AppPaths::DIR_PUBLIC);
+        targetPath = String(AppPaths::DIR_PUBLIC) + "/" + safeName;
+      } else {
+        targetPath = String("/") + safeName;
+      }
     } else {
-      targetPath = (currentFolder == "/" ? String("/") : currentFolder + "/") + safeName;
+      ensureDirsExistLocked(toLibraryFsPath(currentFolder));
+      targetPath = getTrackFullPath(currentFolder, safeName);
     }
 
     size_t totalB = LittleFS.totalBytes();

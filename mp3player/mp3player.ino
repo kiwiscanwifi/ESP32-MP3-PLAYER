@@ -1,12 +1,12 @@
 /**
  * @file mp3player.ino
- * Project: MP3-M5Stack-Core2-AWS
+ * Project: ESP32-MP3-PLAYER
  * @brief Main Arduino entry point (setup/loop) for the multi-board ESP32 MP3 & Streaming Player.
  *
  * Dependencies: M5Stack Core2 AWS / CoreS3 / Atom Lite board profiles (boards/*.h),
  * LittleFS, SD, WiFi/W5500 Ethernet, Classic BT A2DP / BLE Gamepad, I2S / ES8388, CI1302 ASR.
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
- * @see https://github.com/kiwiscanwifi/MP3-M5Stack-Core2-AWS
+ * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
  */
 #include <WebServer.h>
@@ -108,6 +108,7 @@ void setup() {
 
   {
     ScopedLock lk(audioMutex);
+    migrateLegacyFilesLocked();
     initDefaultConfigMaps();
     loadConfigLocked();
     loadGuiVersionLocked();
@@ -115,7 +116,7 @@ void setup() {
     loadSchedulesLocked();
     loadPlaylistsLocked();
     loadAsrWordsLocked();
-    if (!LittleFS.exists(currentFolder)) currentFolder = "/";
+    if (!LittleFS.exists(toLibraryFsPath(currentFolder))) currentFolder = "/";
   }
 
   applyDisplayConfig();

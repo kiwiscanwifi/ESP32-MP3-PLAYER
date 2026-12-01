@@ -1,11 +1,11 @@
 /**
  * @file board_atom_lite.h
- * Project: MP3-M5Stack-Core2-AWS
+ * Project: ESP32-MP3-PLAYER
  * @brief Hardware pinout and capability profile for M5Stack ATOM Lite (ESP32-PICO-D4).
  *
  * Dependencies: ESP32-PICO-D4, single SK6812 NeoPixel on GPIO 27, physical button on GPIO 39.
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
- * @see https://github.com/kiwiscanwifi/MP3-M5Stack-Core2-AWS
+ * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
  */
 #pragma once

@@ -1,0 +1,4 @@
+cmake_minimum_required(VERSION 3.16.0)
+set(EXCLUDE_COMPONENTS espressif__esp_insights espressif__esp_rainmaker espressif__esp_diagnostics espressif__esp_diag_data_store espressif__rmaker_common espressif__esp_schedule espressif__esp-zigbee-lib espressif__esp-zboss-lib espressif__esp-modbus espressif__esp_modem)
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+project(core2_mp3player_pio)

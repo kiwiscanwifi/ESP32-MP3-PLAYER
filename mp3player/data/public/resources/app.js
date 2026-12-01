@@ -1,6 +1,6 @@
-// Build: 261129
+// Build: 261127
 // ATOM MP3 Web GUI — Lean Core Application (v2.1)
-// All secondary domain modules (music.js, audiobooks.js, radio.js, cover-editor.js, system-tools.js, system-health.js, system-logs.js, gamepad.js, display-preview.js, core2-modules.js) load strictly on demand.
+// All secondary domain modules (music.js, audiobooks.js, radio.js, cover-editor.js, system-tools.js, system-health.js, gamepad.js, display-preview.js) load strictly on demand.
 
 // --- Core State & Constants ---
 let currentTracks = [], allFolders = ['/'], loadedFolder = '/', currentIdx = -1;
@@ -15,8 +15,7 @@ let activeTab = 'play', tracksView = 'folders', libraryMode = 'music', radioView
 let trackSearchQuery = '';
 let delFolderConfirm = false, plTargetTrack = null;
 let openBrowsePlId = null, openManagePlId = null, openBookId = null, openPodcastId = null;
-let activeSettingsPage = null, parentSettingsPage = null, helpReturnTab = null, lastBtMenuText = 'Disconnected', lastStoragePct = '--', lastStorageText = '-- / -- KB', lastStoragePctNum = 0, lastStorageUsedKB = null, lastStorageTotalKB = null, lastClockText = '';
-let hwOffline = false, hwConsecutiveFails = 0, hwLastOkTs = 0, hwLastError = '', hwOfflineToastShown = false;
+let activeSettingsPage = null, parentSettingsPage = null, lastBtMenuText = 'Disconnected', lastStoragePct = '--', lastStorageText = '-- / -- KB', lastStoragePctNum = 0, lastStorageUsedKB = null, lastStorageTotalKB = null, lastClockText = '';
 let settingsMenuMounted = false, mountedCoreSubs = {};
 let apiBaseOverride = '', savedDevices = [];
 let discoveredPeers = [], peerDiscoveryTimer = null, peerScanInFlight = false;
@@ -26,7 +25,7 @@ let localQueue = [], localQueueIdx = -1, localSeeking = false, localVol = 1, loc
 let localSpeed = 1, localPendingSeek = 0, lastBookmarkSaveTs = 0, lastSpeakerBookSaveTs = 0;
 let audiobooks = [], radioStations = [], podcasts = [], podcastEpisodesCache = {};
 let editingBookId = null, bookModalSource = 'folder', editingStationId = null;
-let pendingStreamFallback = null;
+let streamRelayUrl = '', pendingStreamFallback = null;
 let activeMediaType = 'music', activeMediaId = '', activeStreamTitle = '', activePosSec = 0, activeDurSec = 0;
 let seekingMain = false;
 let folderCoverUrlMap = {}, folderCoverRev = {}, folderCoverMissing = {}, folderCoverLocalDataUrl = {};
@@ -48,8 +47,7 @@ const TOUCH_DEFAULT_MAP = {
 let displayCfg = {
   display_brightness: 80, display_timeout_sec: 60, display_rotation: 0,
   display_show_cover: true, display_clock_standby: true, display_touch_mode: 'both',
-  display_visual_style: 'album_art', display_theme: 'emerald', display_clock_face: 'digital',
-  display_screensaver_min: 5, display_nav_layout: 'bottom',
+  display_visual_style: 'album_art', display_theme: 'emerald', display_nav_layout: 'bottom',
   display_touch_profile: 'studio',
   display_touch_map: Object.assign({}, TOUCH_DEFAULT_MAP)
 };
@@ -61,70 +59,22 @@ const GAMEPAD_DEFAULT_MAP = {
 let gamepadCfg = { ble_gamepad_en: false, ble_gamepad_mac: '', ble_gamepad_map: Object.assign({}, GAMEPAD_DEFAULT_MAP) };
 let gamepadStatus = { connected: false, name: '', mac: '', battery: -1, scanning: false, last_btn: '', last_action: '' };
 
-// Unified firmware core2ExecuteAction() actions shared by display_touch_map, ble_gamepad_map & asr_map
-const CORE2_UNIFIED_ACTIONS = [
-  ['toggle', 'Play / Pause Toggle'],
-  ['stop', 'Stop Playback'],
-  ['next', 'Next Track'],
-  ['prev', 'Previous Track'],
-  ['next_or_fwd', 'Smart Next (+30s / Next Track)'],
-  ['prev_or_back', 'Smart Previous (-15s / Prev Track)'],
-  ['seek_back_15', 'Seek Back 15s'],
-  ['seek_fwd_30', 'Seek Forward 30s'],
-  ['vol_up', 'Volume Up (+10%)'],
-  ['vol_down', 'Volume Down (-10%)'],
-  ['mute', 'Mute / Unmute'],
-  ['shuffle', 'Toggle Shuffle'],
-  ['loop', 'Toggle Repeat Loop'],
-  ['folder_next', 'Next Folder'],
-  ['folder_prev', 'Previous Folder'],
-  ['sleep_timer', 'Toggle 15m Sleep Timer'],
-  ['cycle_visual', 'Cycle Screen Visual Style'],
-  ['cycle_theme', 'Cycle Screen Color Theme'],
-  ['toggle_browse', 'Toggle Screen Library Browser'],
-  ['toggle_standby', 'Toggle Clock Standby Screen'],
-  ['none', 'Wake Word Only / No Action']
-];
-window.CORE2_UNIFIED_ACTIONS = CORE2_UNIFIED_ACTIONS;
-
-let audioCfg = {
-  audio_output: 'bt_a2dp', bt_a2dp_en: true, led_mode: 'status', led_brightness: 40
-};
-let audioStatus = {
-  output: 'bt_a2dp', bt_a2dp_en: true, es8388_detected: false, hp_inserted: false,
-  muted: false, led_mode: 'status', led_brightness: 40
-};
-let asrCfg = {
-  asr_enabled: true, asr_map: {}
-};
-let asrStatus = {
-  enabled: true, ready: false, uart_rx: 13, uart_tx: 14, baud: 115200,
-  word_count: 0, last_cmd_id: -1, last_cmd_hex: '', last_phrase: '', last_action: '', last_ms: 0
-};
-
-const GUI_BUILD_DATE = '261129';
-const DEFAULT_FW_SEMVER = '2.1';
+const GUI_BUILD_DATE = '261127';
+const DEFAULT_FW_SEMVER = '1.0';
 const LOCAL_SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const STATUS_DEFAULTS = {
   bt_connected: false, bt_connecting: false, bt_scanning: false, bt_pending_play: false,
-  bt_speaker: '', bt_a2dp_en: true, playing: false, muted: false, alarming: false,
-  shuffle: false, loop: false, uploading: false, sleepSec: 0, last_warning: '',
-  time: '--:--', vol: 80, folder: '/', track: '', index: -1, media_type: 'music',
-  media_id: '', stream_title: '', pos_sec: 0, dur_sec: 0, has_cover: false,
+  bt_speaker: '', playing: false, alarming: false, shuffle: false, loop: false,
+  uploading: false, sleepSec: 0, last_warning: '', time: '--:--', vol: 80,
+  folder: '/', track: '', index: -1, media_type: 'music', media_id: '',
+  stream_title: '', pos_sec: 0, dur_sec: 0, has_cover: false,
   has_display: false, display_w: 320, display_h: 240, battery_pct: -1,
-  gamepad_connected: false, gamepad_name: '', gamepad_mac: '', gamepad_battery: -1,
-  audio_output: 'bt_a2dp', es8388_detected: false, hp_inserted: false,
-  led_mode: 'status', led_brightness: 40,
-  asr_enabled: true, asr_ready: false, asr_last_cmd: -1, asr_last_action: ''
+  gamepad_connected: false, gamepad_name: '', gamepad_mac: '', gamepad_battery: -1
 };
 const SETTINGS_TITLES = {
   folders: 'Folders & Tracks', playlists: 'Playlists', upload: 'Upload Music',
-  audio: 'Audio Output & LEDs', bt: 'Bluetooth Speakers',
-  asr: 'Voice Control (ASR)',
-  'asr-words': 'Registered Voice Words',
-  'asr-editor': 'Add / Edit Voice Word',
-  gamepad: 'Bluetooth Gamepad', name: 'Player Name',
+  bt: 'Bluetooth Speakers', gamepad: 'Bluetooth Gamepad', name: 'Player Name',
   display: 'Display & Screen',
   'display-preview': 'Screen Preview',
   'display-touch': 'Touch Screen',
@@ -134,25 +84,14 @@ const SETTINGS_TITLES = {
   wifi: 'Wi-Fi & Clock', health: 'System Health', system: 'System Management',
   ota: 'Software Update', advanced: 'Advanced', logs: 'System Logs',
   tuning: 'Connection Tuning', backup: 'Backup & Restore',
-  players: 'Select MP3 Player',
-  help: 'Help & Support',
-  'help-connection': 'Player Not Responding',
-  'help-voice': 'Voice Control Guide',
-  'help-audio': 'Audio Output & Quick Start',
-  'help-about': 'About This Player',
-  'help-contact': 'Contact & Support'
+  players: 'Select MP3 Player'
 };
 const DISPLAY_SUBPAGES = new Set(['display', 'display-preview', 'display-touch', 'display-visuals', 'display-hardware']);
-const ASR_SUBPAGES = new Set(['asr', 'asr-words', 'asr-editor']);
-const HELP_SUBPAGES = new Set(['help', 'help-connection', 'help-voice', 'help-audio', 'help-about', 'help-contact']);
-window.ASR_SUBPAGES = ASR_SUBPAGES;
-window.HELP_SUBPAGES = HELP_SUBPAGES;
 const SETTINGS_SECTIONS = [
   { heading: 'Library & Audio', items: [
     { sub: 'folders', icon: 'folder', title: 'Folders & Tracks', subText: 'Create, rename, reorder & delete' },
     { sub: 'playlists', icon: 'list-music', title: 'Playlists', subText: 'Mix tracks across folders' },
     { sub: 'upload', icon: 'upload-cloud', title: 'Upload Music', subText: 'Add MP3 files to a folder' },
-    { sub: 'audio', icon: 'headphones', title: 'Audio Output & LEDs', subText: 'Auto, BT A2DP, 3.5mm ES8388, Speaker & Side LEDs' },
     { sub: 'bt', icon: 'bluetooth', title: 'Bluetooth Speakers', subText: 'Scan, connect & speaker order' },
     { sub: 'gamepad', icon: 'gamepad-2', title: 'Bluetooth Gamepad', subText: 'Wireless remote & button mapping' }
   ]},
@@ -165,11 +104,7 @@ const SETTINGS_SECTIONS = [
   ]},
   { heading: 'Network & System', items: [
     { sub: 'health', icon: 'activity', title: 'System Health', subText: 'Wi-Fi signal, storage, temperature & diagnostics' },
-    { sub: 'asr', icon: 'mic', title: 'Voice Control (ASR)', subText: 'CI1302 wake words, voice commands & actions' },
     { sub: 'system', icon: 'settings', title: 'System Management', subText: 'Network, firmware, security, logs & tuning' }
-  ]},
-  { heading: 'Help & Support', items: [
-    { sub: 'help', icon: 'circle-help', title: 'Help & Support', subText: 'Troubleshooting, voice guide, audio, about & contact' }
   ]}
 ];
 
@@ -447,97 +382,15 @@ function ensureSystemToolsModule(targetId) {
 }
 
 // --- Standardized UI Builders & Confirmations ---
-function showToast(msg, err, opts) {
+function showToast(msg, err) {
   const t = $('toast');
   if (!t) return;
-  const o = opts && typeof opts === 'object' ? opts : {};
-  t.innerHTML = '';
-  if (o.actionLabel && typeof o.onAction === 'function') {
-    t.className = 'absolute z-50 left-1/2 -translate-x-1/2 bottom-[70px] w-[calc(100%-28px)] px-3.5 py-2.5 rounded-xl border text-xs font-medium shadow-xl flex items-center justify-between gap-2.5 ' +
-      (err ? 'bg-red-950 border-red-500/50 text-red-100' : 'bg-elevated border-line text-white');
-    const txt = mk('span', 'text-left leading-snug flex-1 min-w-0', msg);
-    const actBtn = mk('button', 'px-2.5 py-1.5 rounded-lg text-xs font-bold shrink-0 ' + (err ? 'bg-red-500 hover:bg-red-400 text-zinc-950' : 'bg-emerald-500 hover:bg-emerald-400 text-zinc-950'), o.actionLabel);
-    actBtn.type = 'button';
-    actBtn.onclick = () => { t.classList.add('hidden'); clearTimeout(toastTimer); o.onAction(); };
-    t.append(txt, actBtn);
-  } else {
-    t.textContent = msg;
-    t.className = 'absolute z-50 left-1/2 -translate-x-1/2 bottom-[70px] w-[calc(100%-28px)] px-3.5 py-2.5 rounded-xl border text-xs font-medium shadow-xl text-center ' +
-      (err ? 'bg-red-950 border-red-500/40 text-red-200' : 'bg-elevated border-line text-white');
-  }
+  t.textContent = msg;
+  t.className = 'absolute z-50 left-1/2 -translate-x-1/2 bottom-[70px] w-[calc(100%-28px)] px-3.5 py-2.5 rounded-xl border text-xs font-medium shadow-xl text-center ' +
+    (err ? 'bg-red-950 border-red-500/40 text-red-200' : 'bg-elevated border-line text-white');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.add('hidden'), o.duration || 3400);
+  toastTimer = setTimeout(() => t.classList.add('hidden'), 3400);
 }
-function getHardwareConnState() {
-  return {
-    offline: hwOffline,
-    fails: hwConsecutiveFails,
-    lastOkTs: hwLastOkTs,
-    lastError: hwLastError,
-    target: apiBaseOverride || window.location.origin
-  };
-}
-function markHardwareOnline() {
-  const wasOffline = hwOffline;
-  hwOffline = false;
-  hwConsecutiveFails = 0;
-  hwLastOkTs = Date.now();
-  hwLastError = '';
-  hwOfflineToastShown = false;
-  show('hdr-offline-btn', false);
-  show('offline-banner', false);
-  if (wasOffline) {
-    showToast('Player hardware reconnected.');
-    syncAudioOutputUi();
-  }
-  if (window.syncHelpLiveStatus) window.syncHelpLiveStatus();
-}
-function markHardwareOffline(reason, immediate) {
-  hwConsecutiveFails += 1;
-  hwLastError = reason || 'No response from player';
-  if (!immediate && hwConsecutiveFails < 2) return;
-  const newlyOffline = !hwOffline;
-  hwOffline = true;
-  show('hdr-offline-btn', true);
-  if ($('offline-banner-text')) {
-    $('offline-banner-text').textContent = 'Cannot reach ' + (apiBaseOverride || 'the MP3 player') + '. Tap Help to see what happened and how to fix it.';
-  }
-  syncAudioOutputUi();
-  const bannerOpen = $('offline-banner') && !$('offline-banner').classList.contains('hidden');
-  if (!bannerOpen && (newlyOffline || immediate || !hwOfflineToastShown)) {
-    hwOfflineToastShown = true;
-    showToast('MP3 player hardware is not responding.', true, {
-      actionLabel: 'Help',
-      onAction: () => openHelpTopic('help-connection'),
-      duration: 6500
-    });
-  }
-  if (window.syncHelpLiveStatus) window.syncHelpLiveStatus();
-}
-function toggleOfflineBanner() {
-  const el = $('offline-banner');
-  if (!el) return;
-  const willShow = el.classList.contains('hidden');
-  el.classList.toggle('hidden', !willShow);
-  if (willShow) {
-    if ($('toast')) { $('toast').classList.add('hidden'); clearTimeout(toastTimer); }
-    if ($('app-scroll')) $('app-scroll').scrollTop = 0;
-  }
-}
-function openHelpHub() {
-  if (activeTab !== 'settings') helpReturnTab = activeTab;
-  else if (!activeSettingsPage) helpReturnTab = null;
-  parentSettingsPage = null;
-  openSettingsSub('help', true);
-}
-function openHelpTopic(topic) {
-  const target = HELP_SUBPAGES.has(topic) ? topic : 'help';
-  if (activeTab !== 'settings') helpReturnTab = activeTab;
-  else if (!activeSettingsPage) helpReturnTab = null;
-  parentSettingsPage = target === 'help' ? null : 'help';
-  openSettingsSub(target, true);
-}
-Object.assign(window, { getHardwareConnState, toggleOfflineBanner, openHelpHub, openHelpTopic });
 function setStatusMsg(elOrId, text, tone) {
   const el = typeof elOrId === 'string' ? $(elOrId) : elOrId;
   if (!el) return;
@@ -747,9 +600,7 @@ function renderMenuGroups(container, groups) {
       const badge = mk('div', 'w-9 h-9 rounded-xl ' + (it.badgeCls || 'bg-elevated text-emerald-500') + ' flex items-center justify-center shrink-0');
       badge.appendChild(ic(it.icon, 'w-4 h-4'));
       const txt = mk('div', 'min-w-0');
-      const subEl = mk('div', 'text-xs text-zinc-400 truncate', it.subText);
-      if (it.subId) subEl.id = it.subId;
-      txt.append(mk('div', 'text-sm font-semibold text-white', it.title), subEl);
+      txt.append(mk('div', 'text-sm font-semibold text-white', it.title), mk('div', 'text-xs text-zinc-400 truncate', it.subText));
       left.append(badge, txt);
       btn.append(left, ic('chevron-right', 'w-4 h-4 text-zinc-500 shrink-0'));
       card.appendChild(btn);
@@ -1030,7 +881,6 @@ function switchTab(tab, bypassPin) {
   if (activeTab === 'settings' && tab !== 'settings') {
     stopPeerDiscovery();
     if (window.onGamepadSubClosed) window.onGamepadSubClosed();
-    if (window.onAsrSubClosed) window.onAsrSubClosed();
     if (window.onSystemHealthSubClosed) window.onSystemHealthSubClosed();
     if (window.onSystemLogsSubClosed) window.onSystemLogsSubClosed();
     if (window.onDisplaySubClosed) window.onDisplaySubClosed();
@@ -1062,27 +912,18 @@ function closeSettingsSub(forceAll) {
   if (activeSubPage) { show(activeSubPage, false); activeSubPage = null; subPageReturn = null; }
   stopPeerDiscovery();
   if (window.onGamepadSubClosed) window.onGamepadSubClosed();
-  if ((forceAll || !ASR_SUBPAGES.has(parentSettingsPage)) && window.onAsrSubClosed) window.onAsrSubClosed();
   if (window.onSystemHealthSubClosed) window.onSystemHealthSubClosed();
   if (window.onSystemLogsSubClosed) window.onSystemLogsSubClosed();
   if (window.onDisplaySubClosed) window.onDisplaySubClosed();
-  if (!forceAll && (parentSettingsPage === 'system' || parentSettingsPage === 'display' || parentSettingsPage === 'health' || parentSettingsPage === 'asr' || parentSettingsPage === 'asr-words' || parentSettingsPage === 'help')) {
+  if (!forceAll && (parentSettingsPage === 'system' || parentSettingsPage === 'display' || parentSettingsPage === 'health')) {
     const backTarget = parentSettingsPage;
     parentSettingsPage = null;
     openSettingsSub(backTarget, false);
     return;
   }
-  const returnToTab = (!forceAll && HELP_SUBPAGES.has(activeSettingsPage) && helpReturnTab && helpReturnTab !== 'settings') ? helpReturnTab : null;
-  if (forceAll || HELP_SUBPAGES.has(activeSettingsPage)) helpReturnTab = null;
   parentSettingsPage = null;
   activeSettingsPage = null;
   if ($('settings-back-lbl')) $('settings-back-lbl').textContent = 'Settings';
-  if (returnToTab) {
-    show('settings-menu', true); show('settings-sub-bar', false);
-    document.querySelectorAll('.sub-panel').forEach(p => p.classList.remove('active'));
-    switchTab(returnToTab, true);
-    return;
-  }
   if (activeTab === 'settings') ensureSettingsMenuMounted();
   show('settings-menu', true); show('settings-sub-bar', false);
   document.querySelectorAll('.sub-panel').forEach(p => p.classList.remove('active'));
@@ -1114,10 +955,9 @@ window.openGestureWireframeTest = openGestureWireframeTest;
 function openSettingsSub(sub, nav) {
   if (activeSubPage) { show(activeSubPage, false); activeSubPage = null; subPageReturn = null; }
   const target = sub === 'manage' ? 'folders' : (sub === 'http' ? 'tuning' : (sub === 'advanced' ? 'tuning' : (sub === 'device' ? 'wifi' : sub)));
-  if (nav !== false && !HELP_SUBPAGES.has(target) && isPinLocked()) return requirePin(() => openSettingsSub(target, true));
+  if (nav !== false && isPinLocked()) return requirePin(() => openSettingsSub(target, true));
   if (activeSettingsPage === 'players' && target !== 'players') stopPeerDiscovery();
   if (activeSettingsPage === 'gamepad' && target !== 'gamepad' && window.onGamepadSubClosed) window.onGamepadSubClosed();
-  if (ASR_SUBPAGES.has(activeSettingsPage) && !ASR_SUBPAGES.has(target) && window.onAsrSubClosed) window.onAsrSubClosed();
   if (activeSettingsPage === 'health' && target !== 'health' && window.onSystemHealthSubClosed) window.onSystemHealthSubClosed();
   if (activeSettingsPage === 'logs' && target !== 'logs' && window.onSystemLogsSubClosed) window.onSystemLogsSubClosed();
   if (DISPLAY_SUBPAGES.has(activeSettingsPage) && !DISPLAY_SUBPAGES.has(target) && window.onDisplaySubClosed) window.onDisplaySubClosed();
@@ -1128,43 +968,23 @@ function openSettingsSub(sub, nav) {
     parentSettingsPage = 'health';
   } else if (activeSettingsPage === 'display' && DISPLAY_SUBPAGES.has(target) && target !== 'display') {
     parentSettingsPage = 'display';
-  } else if (activeSettingsPage === 'asr-words' && target === 'asr-editor') {
-    parentSettingsPage = 'asr-words';
-  } else if (activeSettingsPage === 'asr' && ASR_SUBPAGES.has(target) && target !== 'asr') {
-    parentSettingsPage = 'asr';
-  } else if (activeSettingsPage === 'help' && HELP_SUBPAGES.has(target) && target !== 'help') {
-    parentSettingsPage = 'help';
-  } else if (target === 'system' || target === 'display' || target === 'asr' || target === 'help') {
+  } else if (target === 'system' || target === 'display') {
     parentSettingsPage = null;
   } else if (DISPLAY_SUBPAGES.has(target) && target !== 'display' && !parentSettingsPage) {
     parentSettingsPage = 'display';
-  } else if (ASR_SUBPAGES.has(target) && target !== 'asr' && !parentSettingsPage) {
-    parentSettingsPage = 'asr';
-  } else if (HELP_SUBPAGES.has(target) && target !== 'help' && !parentSettingsPage) {
-    parentSettingsPage = 'help';
   }
-  if (!HELP_SUBPAGES.has(target)) helpReturnTab = null;
 
   if (nav !== false && activeTab !== 'settings') switchTab('settings', true);
-  if (!DISPLAY_SUBPAGES.has(target) && !ASR_SUBPAGES.has(target) && !HELP_SUBPAGES.has(target) && target !== 'gamepad' && target !== 'audio') ensureSettingsSubPage(target);
+  if (!DISPLAY_SUBPAGES.has(target) && target !== 'gamepad') ensureSettingsSubPage(target);
   activeSettingsPage = target;
   show('settings-menu', false); show('settings-sub-bar', true);
   if ($('settings-sub-title')) $('settings-sub-title').textContent = SETTINGS_TITLES[target] || 'Settings';
   if ($('settings-back-lbl')) {
-    const tabBackLabel = helpReturnTab === 'play' ? 'Play' : (helpReturnTab === 'tracks' ? 'Library' : (helpReturnTab === 'schedule' ? 'Schedule' : 'Settings'));
     $('settings-back-lbl').textContent = parentSettingsPage === 'system'
       ? 'System'
       : (parentSettingsPage === 'display'
         ? 'Display'
-        : (parentSettingsPage === 'health'
-          ? 'Health'
-          : (parentSettingsPage === 'asr'
-            ? 'Voice Control'
-            : (parentSettingsPage === 'asr-words'
-              ? 'Voice Words'
-              : (parentSettingsPage === 'help'
-                ? 'Help'
-                : (target === 'help' && helpReturnTab ? tabBackLabel : 'Settings'))))));
+        : (parentSettingsPage === 'health' ? 'Health' : 'Settings'));
   }
   document.querySelectorAll('.sub-panel').forEach(p => p.classList.toggle('active', p.id === 'sub-' + target));
   if ($('app-scroll')) $('app-scroll').scrollTop = 0;
@@ -1201,17 +1021,6 @@ function openSettingsSub(sub, nav) {
   } else if (target === 'gamepad') {
     loadLazyModule('gamepad', '/gamepad.js', 'sub-gamepad')
       .then(() => { if (window.onGamepadSubOpened) window.onGamepadSubOpened(); })
-      .catch(() => {});
-  } else if (target === 'audio' || ASR_SUBPAGES.has(target)) {
-    loadLazyModule('core2-modules', '/core2-modules.js', 'sub-' + target)
-      .then(() => {
-        if (target === 'audio' && window.onAudioSubOpened) window.onAudioSubOpened();
-        if (ASR_SUBPAGES.has(target) && window.onAsrSubOpened) window.onAsrSubOpened(target);
-      })
-      .catch(() => {});
-  } else if (HELP_SUBPAGES.has(target)) {
-    loadLazyModule('help-center', '/help-center.js', 'sub-' + target)
-      .then(() => { if (window.onHelpSubOpened) window.onHelpSubOpened(target); })
       .catch(() => {});
   } else if (target === 'players') {
     updateApiBaseDisplay();
@@ -1352,7 +1161,7 @@ function ensureSettingsSubPage(target) {
       {
         heading: 'Advanced',
         items: [
-          { sub: 'tuning', icon: 'sliders-horizontal', title: 'Connection Tuning', subText: 'Poll rate & live telemetry' },
+          { sub: 'tuning', icon: 'sliders-horizontal', title: 'Connection Tuning', subText: 'Poll rate, live telemetry & radio relay' },
           { sub: 'ota', icon: 'download', title: 'Software Update', subText: 'Web application & ESP32 firmware updates' },
           { sub: 'logs', icon: 'file-text', title: 'System Logs', subText: 'View SD card diagnostic logs & set log levels' }
         ]
@@ -1388,6 +1197,7 @@ function mountSubPages() {
   const strBtns = mk('div', 'space-y-2.5 pt-2 border-t border-line');
   strBtns.append(
     mkBtn({ id: 'stream-help-phone-btn', cls: 'btn w-full min-h-[46px] bg-sky-500 hover:bg-sky-400 border-transparent text-zinc-950 font-bold', icon: 'headphones', label: 'Play on This Phone Instead', onClick: triggerStreamHelpPhone }),
+    mkBtn({ cls: 'btn w-full min-h-[42px] text-xs', label: 'Stream Relay Settings', onClick: () => { closeStreamHelpModal(); openSettingsSub('tuning'); } }),
     mkBtn({ cls: 'btn w-full min-h-[42px] text-xs text-zinc-300', label: 'Close', onClick: closeStreamHelpModal })
   );
   strc.append(Object.assign(mk('p', 'text-xs text-zinc-300 leading-relaxed'), { id: 'stream-help-body' }), strBtns);
@@ -1482,11 +1292,8 @@ async function applyCmdStatus(res) {
   scheduleNextStatusPoll();
 }
 function cmd(url) {
-  return fetch(apiUrl(url)).then(r => {
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    markHardwareOnline();
-    return applyCmdStatus(r);
-  }).catch(() => markHardwareOffline('Command failed (no response)', true));
+  return fetch(apiUrl(url)).then(r => r.ok ? applyCmdStatus(r) : null)
+    .catch(() => showToast('Could not reach ATOM MP3 device.', true));
 }
 async function cmdLib(url) {
   try { await fetch(apiUrl(url)); await updateLibrary(); await updateStatus(true); }
@@ -2089,27 +1896,22 @@ function removeFolderCover(targetFolder) {
   ensureCoverEditorModule().then(() => { if (window.removeFolderCoverImpl) window.removeFolderCoverImpl(targetFolder); }).catch(() => {});
 }
 
-// --- Lazy Module Bridges (Display Preview, BLE Gamepad, Audio Output & CI1302 ASR) ---
+// --- Lazy Module Bridges (Display Preview & BLE Gamepad) ---
 function syncDisplayConfig(c) {
   const cfg = c || {};
   const validStyles = ['album_art', 'cassette', 'vu_meter', 'large_clock'];
   const validThemes = ['emerald', 'cyan', 'amber', 'mono', 'cyberpunk'];
-  const validClocks = ['digital', 'analog', 'retro'];
   const validNavs = ['bottom', 'side_right', 'side_left', 'buttons_only'];
-  const parsedTimeout = parseInt(cfg.display_timeout_sec, 10);
-  const parsedSaver = parseInt(cfg.display_screensaver_min, 10);
 
   displayCfg = {
     display_brightness: Math.max(10, Math.min(100, parseInt(cfg.display_brightness ?? displayCfg.display_brightness, 10) || 80)),
-    display_timeout_sec: Number.isFinite(parsedTimeout) ? Math.max(0, Math.min(3600, parsedTimeout)) : displayCfg.display_timeout_sec,
+    display_timeout_sec: [0, 30, 60, 300].includes(parseInt(cfg.display_timeout_sec, 10)) ? parseInt(cfg.display_timeout_sec, 10) : displayCfg.display_timeout_sec,
     display_rotation: parseInt(cfg.display_rotation, 10) === 180 ? 180 : 0,
     display_show_cover: cfg.display_show_cover !== undefined ? !!cfg.display_show_cover : displayCfg.display_show_cover,
     display_clock_standby: cfg.display_clock_standby !== undefined ? !!cfg.display_clock_standby : displayCfg.display_clock_standby,
     display_touch_mode: cfg.display_touch_mode === 'buttons' ? 'buttons' : 'both',
     display_visual_style: validStyles.includes(cfg.display_visual_style) ? cfg.display_visual_style : (displayCfg.display_visual_style || 'album_art'),
     display_theme: validThemes.includes(cfg.display_theme) ? cfg.display_theme : (displayCfg.display_theme || 'emerald'),
-    display_clock_face: validClocks.includes(cfg.display_clock_face) ? cfg.display_clock_face : (displayCfg.display_clock_face || 'digital'),
-    display_screensaver_min: Number.isFinite(parsedSaver) ? Math.max(0, Math.min(1440, parsedSaver)) : (displayCfg.display_screensaver_min ?? 5),
     display_nav_layout: validNavs.includes(cfg.display_nav_layout) ? cfg.display_nav_layout : (cfg.display_touch_mode === 'buttons' ? 'buttons_only' : (displayCfg.display_nav_layout || 'bottom')),
     display_touch_profile: cfg.display_touch_profile || displayCfg.display_touch_profile || 'studio',
     display_touch_map: Object.assign({}, TOUCH_DEFAULT_MAP, displayCfg.display_touch_map || {}, (cfg.display_touch_map && typeof cfg.display_touch_map === 'object') ? cfg.display_touch_map : {})
@@ -2127,122 +1929,14 @@ function getDisplayConfigPayload() {
   return window.readDisplayConfigFields ? window.readDisplayConfigFields() : Object.assign({}, displayCfg, { display_touch_map: Object.assign({}, displayCfg.display_touch_map) });
 }
 function getGamepadConfigPayload() { return window.readGamepadConfigFields ? window.readGamepadConfigFields() : Object.assign({}, gamepadCfg, { ble_gamepad_map: Object.assign({}, gamepadCfg.ble_gamepad_map) }); }
-function syncAudioConfig(c) {
-  if (!c) return;
-  const validOut = ['auto', 'bt_a2dp', 'es8388', 'i2s'];
-  const validLed = ['status', 'vu', 'off'];
-  if (validOut.includes(c.audio_output)) { audioCfg.audio_output = c.audio_output; audioStatus.output = c.audio_output; }
-  if (c.bt_a2dp_en !== undefined) { audioCfg.bt_a2dp_en = !!c.bt_a2dp_en; audioStatus.bt_a2dp_en = !!c.bt_a2dp_en; }
-  if (validLed.includes(c.led_mode)) { audioCfg.led_mode = c.led_mode; audioStatus.led_mode = c.led_mode; }
-  if (c.led_brightness !== undefined) {
-    const b = Math.max(0, Math.min(100, parseInt(c.led_brightness, 10) || 0));
-    audioCfg.led_brightness = b; audioStatus.led_brightness = b;
-  }
-  if (window.applyAudioConfigToUi) window.applyAudioConfigToUi(audioCfg);
-}
-function syncAsrConfig(c) {
-  if (!c) return;
-  if (c.asr_enabled !== undefined) { asrCfg.asr_enabled = !!c.asr_enabled; asrStatus.enabled = !!c.asr_enabled; }
-  if (c.asr_map && typeof c.asr_map === 'object') asrCfg.asr_map = Object.assign({}, c.asr_map);
-  if (window.applyAsrConfigToUi) window.applyAsrConfigToUi(asrCfg);
-}
-function getAudioConfigPayload() {
-  return window.readAudioConfigFields ? window.readAudioConfigFields() : Object.assign({}, audioCfg);
-}
-function getAsrConfigPayload() {
-  return window.readAsrConfigFields ? window.readAsrConfigFields() : Object.assign({}, asrCfg, { asr_map: Object.assign({}, asrCfg.asr_map) });
-}
 
-function setOutputIcon(wrapId, iconName, cls) {
-  const wrap = $(wrapId);
-  if (!wrap) return;
-  wrap.className = 'shrink-0 flex items-center ' + cls;
-  if (wrap.dataset.ic !== iconName) {
-    wrap.dataset.ic = iconName;
-    wrap.innerHTML = '';
-    wrap.appendChild(ic(iconName, 'w-3.5 h-3.5'));
-    refreshIcons(wrap);
-  }
-}
-
-function syncAudioOutputUi(d) {
-  const snap = d || lastStatusSnap || STATUS_DEFAULTS;
-  const out = audioStatus.output || 'bt_a2dp';
-  syncSegTabs('.ao-tab', 'ao', out, 'ao-tab min-h-[38px] rounded-lg text-[11px] font-semibold whitespace-nowrap flex items-center justify-center gap-1');
-  let iconName = 'bluetooth', lbl = 'BT Offline', cls = 'text-red-400', playDetail = 'Bluetooth Disconnected';
-  if (out === 'es8388') {
-    iconName = 'headphones';
-    lbl = audioStatus.hp_inserted ? '3.5mm Plugged' : '3.5mm Audio';
-    cls = audioStatus.es8388_detected ? 'text-emerald-400' : 'text-sky-400';
-    playDetail = audioStatus.hp_inserted ? 'ES8388 3.5mm Jack plugged in' : (audioStatus.es8388_detected ? 'ES8388 3.5mm Output active' : '3.5mm Output selected');
-  } else if (out === 'i2s') {
-    iconName = 'speaker';
-    lbl = 'Core2 Speaker';
-    cls = 'text-emerald-400';
-    playDetail = 'Built-in I2S Speaker active';
-  } else if (out === 'auto') {
-    if (snap.bt_connected) {
-      iconName = 'bluetooth'; lbl = snap.bt_speaker || 'Auto · BT'; cls = 'text-emerald-400';
-      playDetail = 'Auto → ' + (snap.bt_speaker || 'Bluetooth') + ' · Connected';
-    } else if (audioStatus.hp_inserted) {
-      iconName = 'headphones'; lbl = 'Auto · 3.5mm'; cls = 'text-emerald-400';
-      playDetail = 'Auto → 3.5mm Headphone Jack';
-    } else {
-      iconName = 'sparkles'; lbl = 'Auto · Speaker'; cls = 'text-emerald-400';
-      playDetail = 'Auto → Core2 Local Audio';
-    }
-  } else {
-    if (!audioStatus.bt_a2dp_en) { lbl = 'BT Off'; cls = 'text-zinc-400'; playDetail = 'Bluetooth A2DP Radio Disabled'; }
-    else if (snap.bt_connected) { lbl = snap.bt_speaker || 'Connected'; cls = 'text-emerald-400'; playDetail = lbl + ' · Connected'; }
-    else if (snap.bt_connecting) { lbl = 'Connecting...'; cls = 'text-amber-400'; playDetail = 'Connecting Bluetooth...'; }
-    else if (snap.bt_scanning) { lbl = 'Scanning...'; cls = 'text-amber-400'; playDetail = 'Scanning Bluetooth...'; }
-    else { lbl = 'BT Offline'; cls = 'text-red-400'; playDetail = 'Bluetooth Disconnected'; }
-  }
-  lastBtMenuText = lbl;
-  if ($('play-bt-status')) { $('play-bt-status').textContent = playDetail; $('play-bt-status').className = 'font-medium truncate ' + cls; }
-  setOutputIcon('play-out-icon', iconName, cls);
-  if (hwOffline) {
-    iconName = 'wifi-off'; lbl = 'Offline'; cls = 'text-red-400';
-  }
-  if ($('hdr-bt-text')) { $('hdr-bt-text').textContent = lbl; $('hdr-bt-text').className = 'text-xs font-semibold truncate max-w-[96px] ' + cls; }
-  setOutputIcon('hdr-bt-icon', iconName, cls);
-
-  const muteBtn = $('btn-mute');
-  if (muteBtn) {
-    muteBtn.textContent = audioStatus.muted ? 'Muted' : 'Mute';
-    muteBtn.className = 'btn btn-sm min-h-[30px] px-2 text-[11px] font-semibold ' + (audioStatus.muted ? 'bg-amber-500/20 border-amber-500/50 text-amber-300' : 'text-zinc-300');
-  }
-
-  const asrOn = !!(asrStatus.enabled || asrCfg.asr_enabled);
-  show('play-asr-link', asrOn);
-  if ($('play-asr-lbl')) $('play-asr-lbl').textContent = asrStatus.ready ? 'Voice' : 'Voice';
-  if (activeSettingsPage === 'audio' && window.updateAudioStatusCard) window.updateAudioStatusCard();
-  if (activeSettingsPage === 'asr' && window.updateAsrStatusCard) window.updateAsrStatusCard();
-}
-
-async function setAudioOutput(mode) {
-  if (!['auto', 'bt_a2dp', 'es8388', 'i2s'].includes(mode)) return;
-  audioStatus.output = mode;
-  audioCfg.audio_output = mode;
-  syncAudioOutputUi();
-  const labels = { auto: 'Auto', bt_a2dp: 'Bluetooth A2DP', es8388: '3.5mm Audio (ES8388)', i2s: 'Core2 Speaker (I2S)' };
-  const r = await apiSave('/config?noreboot=1', { audio_output: mode }, { silent: true });
-  if (r.ok) {
-    configData.audio_output = mode;
-    showToast('Audio output: ' + labels[mode]);
-    updateStatus(true);
-  } else {
-    showToast('Could not switch audio output on player.', true);
-  }
-}
-
-// --- Stream URL Compatibility & Remote Playback (Core2 supports native HTTP & HTTPS) ---
+// --- Stream URL Compatibility & Remote Playback ---
 const isHttpsUrl = url => /^https:\/\//i.test((url || '').trim());
 function resolveSpeakerStreamUrl(url) {
   const clean = (url || '').trim();
   if (!clean) return '';
-  if (/^https?:\/\//i.test(clean)) return clean;
-  return '';
+  if (/^http:\/\//i.test(clean)) return clean;
+  return (isHttpsUrl(clean) && streamRelayUrl) ? (streamRelayUrl + encodeURIComponent(clean)) : '';
 }
 function openStreamHelpModal(title, body, phoneAction) {
   pendingStreamFallback = phoneAction || null;
@@ -2258,8 +1952,8 @@ async function playRemoteUrlOnSpeaker(opts) {
   if (!rawUrl) return showToast('Missing stream link.', true);
   const speakerUrl = resolveSpeakerStreamUrl(rawUrl);
   if (!speakerUrl) {
-    return openStreamHelpModal('Invalid Stream Link',
-      'Enter a direct http:// or https:// MP3 stream link, or play it locally on this phone.',
+    return openStreamHelpModal('Play on This Phone',
+      'This link uses a secure https:// stream. Your phone can play it right now, or you can configure an optional Home Stream Relay in Settings → Advanced to play secure streams on the Bluetooth speaker.',
       opts.onPhoneFallback);
   }
   const q = '/play_url?u=' + encodeURIComponent(speakerUrl) + '&type=' + encodeURIComponent(opts.type || 'radio') +
@@ -2269,10 +1963,8 @@ async function playRemoteUrlOnSpeaker(opts) {
     const r = await fetch(apiUrl(q));
     if (r.ok) {
       await applyCmdStatus(r);
-      showToast('Streaming "' + (opts.title || 'audio') + '" on player.');
-    } else {
-      showToast('Could not start stream (' + r.status + ').', true);
-    }
+      showToast('Streaming "' + (opts.title || 'audio') + '" to Bluetooth speaker.');
+    } else showToast('Could not start stream (' + r.status + ').', true);
   } catch (_) { showToast('Could not reach the player to start stream.', true); }
 }
 
@@ -2576,12 +2268,12 @@ function loadConfig() {
     httpPauseHiddenTab = c.http_pause_hidden_tab !== undefined ? !!c.http_pause_hidden_tab : true;
     httpSuppressProbes = c.http_suppress_probes !== undefined ? !!c.http_suppress_probes : true;
     btScanPollMs = parseInt(c.bt_scan_poll_ms, 10) || 2000;
+    streamRelayUrl = typeof c.stream_relay_url === 'string' ? c.stream_relay_url.trim() : '';
     folderCoverUrlMap = (c.folder_covers && typeof c.folder_covers === 'object') ? Object.assign({}, c.folder_covers) : {};
-    syncDisplayConfig(c); syncGamepadConfig(c); syncAudioConfig(c); syncAsrConfig(c);
+    syncDisplayConfig(c); syncGamepadConfig(c);
     if (window.syncSystemToolsUi) window.syncSystemToolsUi(c);
     if ($('bt-prio-list')) renderBtPriorities();
     if ($('dev-modal-active')) updateApiBaseDisplay();
-    syncAudioOutputUi();
     refreshAllCoverSlots(); scheduleNextStatusPoll();
   });
 }
@@ -2596,8 +2288,9 @@ function readHttpConfigFields() {
     http_suppress_probes: httpSuppressProbes,
     bt_scan_poll_ms: btScanPollMs,
     bt_coex_mode: configData.bt_coex_mode || 'balanced',
+    stream_relay_url: streamRelayUrl,
     folder_covers: folderCoverUrlMap
-  }, getDisplayConfigPayload(), getGamepadConfigPayload(), getAudioConfigPayload(), getAsrConfigPayload());
+  }, getDisplayConfigPayload(), getGamepadConfigPayload());
 }
 async function saveConfig(msgId) {
   if (!configLoaded) return showToast('Player settings are still loading. Please try again in a moment.', true);
@@ -2716,31 +2409,6 @@ function applyStatus(raw) {
     if (d.gamepad_battery !== undefined) gamepadStatus.battery = d.gamepad_battery;
     if (activeSettingsPage === 'gamepad' && window.updateGamepadStatusCard) window.updateGamepadStatusCard();
   }
-  if (d.audio_output) { audioStatus.output = d.audio_output; audioCfg.audio_output = d.audio_output; }
-  if (d.bt_a2dp_en !== undefined) { audioStatus.bt_a2dp_en = !!d.bt_a2dp_en; audioCfg.bt_a2dp_en = !!d.bt_a2dp_en; }
-  if (d.es8388_detected !== undefined) audioStatus.es8388_detected = !!d.es8388_detected;
-  if (d.hp_inserted !== undefined) audioStatus.hp_inserted = !!d.hp_inserted;
-  if (d.muted !== undefined) audioStatus.muted = !!d.muted;
-  if (d.led_mode) { audioStatus.led_mode = d.led_mode; audioCfg.led_mode = d.led_mode; }
-  if (d.led_brightness !== undefined) {
-    const lb = Math.max(0, Math.min(100, parseInt(d.led_brightness, 10) || 0));
-    audioStatus.led_brightness = lb; audioCfg.led_brightness = lb;
-  }
-  if (d.asr_enabled !== undefined) { asrStatus.enabled = !!d.asr_enabled; asrCfg.asr_enabled = !!d.asr_enabled; }
-  if (d.asr_ready !== undefined) asrStatus.ready = !!d.asr_ready;
-  if (d.asr_last_cmd !== undefined && Number.isFinite(Number(d.asr_last_cmd))) {
-    const cmdId = parseInt(d.asr_last_cmd, 10);
-    if (cmdId >= 0 && (cmdId !== asrStatus.last_cmd_id || (d.asr_last_action && d.asr_last_action !== asrStatus.last_action))) {
-      const hadPrev = asrStatus.last_cmd_id >= 0;
-      asrStatus.last_cmd_id = cmdId;
-      asrStatus.last_cmd_hex = '0x' + cmdId.toString(16).toUpperCase().padStart(2, '0');
-      asrStatus.last_action = d.asr_last_action || '';
-      if (hadPrev && asrStatus.last_action && asrStatus.last_action !== 'none') {
-        const actPair = CORE2_UNIFIED_ACTIONS.find(([v]) => v === asrStatus.last_action);
-        showToast('Voice ' + asrStatus.last_cmd_hex + ' → ' + (actPair ? actPair[1] : asrStatus.last_action));
-      }
-    }
-  }
   const prevIdx = currentIdx; currentIdx = d.index;
   if (d.folder && libraryLoaded && d.folder !== loadedFolder) updateLibrary();
   else if (!d.track && !libraryLoaded && !libraryInFlight) updateLibrary();
@@ -2755,11 +2423,10 @@ function applyStatus(raw) {
   $('clock').textContent = lastClockText;
   show('alarm-banner', !!d.alarming); updateQuietBanner();
   const st = $('np-state'), hst = $('hdr-play-state');
-  const isLocalOutput = audioStatus.output === 'es8388' || audioStatus.output === 'i2s' || audioStatus.output === 'auto';
   let mode = 'paused', stTxt = 'Paused', stCol = 'text-zinc-400';
   if (d.alarming) { stTxt = 'Alarm Ringing'; stCol = 'text-red-400'; mode = 'alarm'; }
-  else if ((d.bt_connected || isLocalOutput) && d.playing) { stTxt = activeMediaType === 'radio' ? 'Live' : 'Playing'; stCol = 'text-emerald-400'; mode = 'playing'; }
-  else if (!isLocalOutput && !d.bt_connected && d.bt_pending_play) { stTxt = 'Connecting BT...'; stCol = 'text-amber-400'; mode = 'pending'; }
+  else if (d.bt_connected && d.playing) { stTxt = activeMediaType === 'radio' ? 'Live' : 'Playing'; stCol = 'text-emerald-400'; mode = 'playing'; }
+  else if (!d.bt_connected && d.bt_pending_play) { stTxt = 'Connecting BT...'; stCol = 'text-amber-400'; mode = 'pending'; }
   st.textContent = stTxt; st.className = 'font-semibold ' + stCol;
   hst.textContent = d.alarming ? 'Alarm' : stTxt; hst.className = 'text-xs font-bold shrink-0 whitespace-nowrap ' + stCol;
   const modeLabels = { music: 'Music', audiobook: 'Audio Book', radio: 'Live Radio', podcast: 'Podcast' };
@@ -2791,7 +2458,14 @@ function applyStatus(raw) {
   const subText = activeStreamTitle || (folderBook ? (folderBook.title + ' · Chapter ' + ((d.index || 0) + 1)) : '');
   if ($('np-subtitle')) { $('np-subtitle').textContent = subText; show('np-subtitle', !!subText); }
   if (!draggingVol) { const sv = snapVol(d.vol); $('v').textContent = sv; $('vol-slider').value = sv; lastSentVol = sv; }
-  syncAudioOutputUi(d);
+  let btLbl = 'Disconnected', btCls = 'text-red-400';
+  if (d.bt_connected) { btLbl = d.bt_speaker || 'Connected'; btCls = 'text-emerald-400'; }
+  else if (d.bt_connecting) { btLbl = 'Connecting...'; btCls = 'text-amber-400'; }
+  else if (d.bt_scanning) { btLbl = 'Scanning...'; btCls = 'text-amber-400'; }
+  lastBtMenuText = btLbl;
+  $('play-bt-status').textContent = btLbl; $('play-bt-status').className = 'font-medium truncate ' + btCls;
+  $('hdr-bt-text').textContent = btLbl; $('hdr-bt-text').className = 'text-xs font-semibold truncate max-w-[125px] ' + btCls;
+  $('hdr-bt-icon').className = 'shrink-0 flex items-center ' + btCls;
   show('upload-banner', !!d.uploading);
   if (d.last_warning) { $('warn-text').textContent = d.last_warning; show('warn-banner', true); } else show('warn-banner', false);
   $('sleep-status').textContent = d.sleepSec > 0 ? Math.ceil(d.sleepSec / 60) + ' min left' : 'Off';
@@ -2830,27 +2504,7 @@ function updateStatus(manual) {
   if (statusInFlight && !manual) return Promise.resolve();
   statusInFlight = true;
   if (statusPollTimer) { clearTimeout(statusPollTimer); statusPollTimer = null; }
-  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const tid = ctrl ? setTimeout(() => ctrl.abort(), 5000) : null;
-  return fetch(apiUrl('/status'), ctrl ? { signal: ctrl.signal } : undefined)
-    .then(r => {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.json();
-    })
-    .then(d => {
-      if (!d || typeof d !== 'object') throw new Error('Invalid status response');
-      markHardwareOnline();
-      applyStatus(d);
-    })
-    .catch(err => {
-      const reason = (err && err.name === 'AbortError') ? 'Request timed out (5s)' : ((err && err.message) || 'Network error');
-      markHardwareOffline(reason, !!manual);
-    })
-    .finally(() => {
-      if (tid) clearTimeout(tid);
-      statusInFlight = false;
-      scheduleNextStatusPoll();
-    });
+  return fetch(apiUrl('/status')).then(r => r.json()).then(d => applyStatus(d)).catch(() => {}).finally(() => { statusInFlight = false; scheduleNextStatusPoll(); });
 }
 
 // Lean strictly serialized startup sequence (only /config + /status on boot; everything else loads on demand)
@@ -2874,7 +2528,6 @@ function initApp() {
   syncSegTabs('.lm-tab', 'lm', 'music', 'lm-tab min-h-[42px] rounded-lg text-xs font-semibold whitespace-nowrap');
   syncSegTabs('.tv-tab', 'tv', 'folders', 'tv-tab min-h-[38px] rounded-lg text-xs font-semibold');
   syncSegTabs('.rv-tab', 'rv', 'stations', 'rv-tab min-h-[38px] rounded-lg text-xs font-semibold');
-  syncAudioOutputUi();
   show('settings-sub-bar', false);
   switchTab('play', true);
   refreshAllCoverSlots();

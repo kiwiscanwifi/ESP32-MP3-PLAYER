@@ -1,11 +1,11 @@
 /**
  * @file display_ui.h
- * Project: MP3-M5Stack-Core2-AWS
+ * Project: ESP32-MP3-PLAYER
  * @brief M5Stack Core2/CoreS3 320x240 LCD renderer, PSRAM sprite manager, themes, and touch gestures.
  *
  * Dependencies: Arduino.h, M5Unified.h, LittleFS.h, ArduinoJson.h.
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
- * @see https://github.com/kiwiscanwifi/MP3-M5Stack-Core2-AWS
+ * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
  */
 #pragma once
@@ -410,7 +410,7 @@ inline void renderDisplayFrame() {
     gfx.setTextSize(1);
     gfx.setTextColor(th.textMuted, th.bg);
     gfx.setCursor(24, 134);
-    String sub = String("Paused Ãƒâ€šÃ‚Â· ") + trackSnap;
+    String sub = String("Paused ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· ") + trackSnap;
     if (sub.length() > 44) sub = sub.substring(0, 41) + "...";
     gfx.print(sub);
     if (displaySpriteOk) displaySprite.pushSprite(0, 0);
@@ -462,7 +462,7 @@ inline void renderDisplayFrame() {
     int by = stageY + 12;
     bool drewCover = false;
     if (showCovSnap) {
-      String covPath = (folderSnap == "/") ? String("/cover.jpg") : (folderSnap + "/cover.jpg");
+      String covPath = toLibraryFsPath(folderSnap) + "/cover.jpg";
       if (LittleFS.exists(covPath)) {
         File cf = LittleFS.open(covPath, "r");
         if (cf) {

@@ -1,11 +1,11 @@
 /**
  * @file audio_task.h
- * Project: MP3-M5Stack-Core2-AWS
+ * Project: ESP32-MP3-PLAYER
  * @brief Core 0 FreeRTOS audio playback task, command processor, and local/URL MP3 decode loops.
  *
  * Dependencies: Arduino.h, libhelix (MP3DecoderHelix), app_state.h, audio_pipeline.h.
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
- * @see https://github.com/kiwiscanwifi/MP3-M5Stack-Core2-AWS
+ * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
  */
 #pragma once
@@ -366,7 +366,7 @@ void audioTask(void* pvParameters) {
 
     if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(10)) == pdTRUE) {
       if (isPlaying && !isAudioSinkReady()) {
-        Serial.println("[AUDIO] Audio sink unavailable Ã¢â‚¬â€ playback paused");
+        Serial.println("[AUDIO] Audio sink unavailable ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â playback paused");
         closeAudioOnCore0Locked(true);
         isPlaying = false;
         isAlarming = false;

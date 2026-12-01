@@ -1,11 +1,11 @@
 /**
  * @file i2s_audio.h
- * Project: MP3-M5Stack-Core2-AWS
+ * Project: ESP32-MP3-PLAYER
  * @brief ESP-IDF I2S standard TX audio driver and stereo peak metering for NS4168 / AW88298 / ES8388.
  *
  * Dependencies: Arduino.h, driver/i2s_std.h, M5Unified.h, board_config.h.
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
- * @see https://github.com/kiwiscanwifi/MP3-M5Stack-Core2-AWS
+ * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
  */
 #pragma once

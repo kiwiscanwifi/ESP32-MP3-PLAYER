@@ -1,11 +1,11 @@
 /**
  * @file i18n.cpp
- * Project: MP3-M5Stack-Core2-AWS
+ * Project: ESP32-MP3-PLAYER
  * @brief Implementation of firmware localization lookup and LittleFS language pack loading.
  *
  * Dependencies: i18n.h, app_paths.h, ArduinoJson.h, LittleFS.h.
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
- * @see https://github.com/kiwiscanwifi/MP3-M5Stack-Core2-AWS
+ * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
  */
 #include "i18n.h"

@@ -1,11 +1,11 @@
 /**
  * @file status_leds.h
- * Project: MP3-M5Stack-Core2-AWS
+ * Project: ESP32-MP3-PLAYER
  * @brief Zero-IRAM SK6812 RGB LED bit-bang driver, stereo VU bar visualizer, and status LED manager.
  *
  * Dependencies: Arduino.h, soc/gpio_struct.h, xtensa/core-macros.h, FreeRTOS.
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
- * @see https://github.com/kiwiscanwifi/MP3-M5Stack-Core2-AWS
+ * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
  */
 #pragma once

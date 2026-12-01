@@ -1,11 +1,11 @@
 /**
  * @file app_config.h
- * Project: MP3-M5Stack-Core2-AWS
+ * Project: ESP32-MP3-PLAYER
  * @brief Persistent application configuration (AppConfig) and atomic LittleFS ConfigManager.
  *
  * Dependencies: Arduino.h, LittleFS.h, ArduinoJson.h, <vector>, <map>.
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
- * @see https://github.com/kiwiscanwifi/MP3-M5Stack-Core2-AWS
+ * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
  */
 #pragma once
@@ -424,6 +424,9 @@ public:
   }
 
   static void save(const AppConfig& cfg) {
+    if (!LittleFS.exists(AppPaths::DIR_CONFIG)) {
+      LittleFS.mkdir(AppPaths::DIR_CONFIG);
+    }
     JsonDocument doc;
     toJson(cfg, doc, true);
     File file = LittleFS.open(AppPaths::CONFIG_JSON, "w");

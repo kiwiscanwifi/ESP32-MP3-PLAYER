@@ -1,11 +1,11 @@
 /**
  * @file board_config.h
- * Project: MP3-M5Stack-Core2-AWS
+ * Project: ESP32-MP3-PLAYER
  * @brief Board profile selector, firmware version constants, audio/FS thresholds, and RGB presets.
  *
  * Dependencies: Arduino.h and one of boards/board_core2_aws.h, board_cores3.h, board_atom_lite.h.
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
- * @see https://github.com/kiwiscanwifi/MP3-M5Stack-Core2-AWS
+ * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
  */
 #pragma once

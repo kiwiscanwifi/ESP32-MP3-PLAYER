@@ -1,11 +1,11 @@
 /**
  * @file web_streaming.h
- * Project: MP3-M5Stack-Core2-AWS
+ * Project: ESP32-MP3-PLAYER
  * @brief Static LittleFS web asset streaming (/setup, /, /*.js, /*.css, /stream) with ETag & A2DP safeguard.
  *
  * Dependencies: Arduino.h, web_helpers.h, LittleFS.h.
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
- * @see https://github.com/kiwiscanwifi/MP3-M5Stack-Core2-AWS
+ * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
  */
 #pragma once
@@ -20,11 +20,11 @@ inline void handleSetup() {
 
   {
     ScopedLock lk(audioMutex);
-    fd = ::open("/littlefs/setup.html.gz", O_RDONLY);
+    fd = ::open("/littlefs/public/setup.html.gz", O_RDONLY);
     if (fd >= 0) {
       isGzip = true;
     } else {
-      fd = ::open("/littlefs/setup.html", O_RDONLY);
+      fd = ::open("/littlefs/public/setup.html", O_RDONLY);
     }
     if (fd >= 0) {
       struct stat st = {};
@@ -67,11 +67,11 @@ void handleRoot() {
   xSemaphoreTake(audioMutex, portMAX_DELAY);
   useEtag = config.http_etag_cache;
   uint32_t rev = indexHtmlRevision;
-  fd = ::open("/littlefs/index.html.gz", O_RDONLY);
+  fd = ::open("/littlefs/public/index.html.gz", O_RDONLY);
   if (fd >= 0) {
     isGzip = true;
   } else {
-    fd = ::open("/littlefs/index.html", O_RDONLY);
+    fd = ::open("/littlefs/public/index.html", O_RDONLY);
   }
   if (fd >= 0) {
     struct stat st = {};
@@ -282,7 +282,7 @@ void handleCover() {
     return;
   }
 
-  String base = (safeFolder == "/") ? String("/littlefs") : (String("/littlefs") + safeFolder);
+  String base = String("/littlefs") + toLibraryFsPath(safeFolder);
   String jpgPath = base + "/cover.jpg";
   String pngPath = base + "/cover.png";
   const char* mime = "image/jpeg";
@@ -341,6 +341,7 @@ bool handleStaticAsset(const String& uri) {
   if (sl >= 0) baseName = baseName.substring(sl + 1);
   if (isReservedSystemFile(baseName)) return false;
 
+  bool isGzip = false;
   auto tryOpenAsset = [&](const String& base) -> int {
     isGzip = false;
     int f = ::open((base + ".gz").c_str(), O_RDONLY);
@@ -351,10 +352,16 @@ bool handleStaticAsset(const String& uri) {
     return ::open(base.c_str(), O_RDONLY);
   };
 
-  bool isGzip = false;
-  int fd = tryOpenAsset(String("/littlefs") + uri);
-  if (fd < 0 && uri.startsWith("/cdn/")) {
+  int fd = -1;
+  if (uri.startsWith("/lang/") && uri.endsWith(".json")) {
+    fd = tryOpenAsset(String("/littlefs") + uri);
+  } else if (uri.startsWith("/public/")) {
+    fd = tryOpenAsset(String("/littlefs") + uri);
+  } else {
     fd = tryOpenAsset(String("/littlefs/public") + uri);
+    if (fd < 0 && !uri.startsWith("/resources/") && !uri.startsWith("/cdn/")) {
+      fd = tryOpenAsset(String("/littlefs/public/resources") + uri);
+    }
   }
   if (fd < 0) return false;
 

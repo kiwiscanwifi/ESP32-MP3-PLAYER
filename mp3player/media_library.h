@@ -1,11 +1,11 @@
 /**
  * @file media_library.h
- * Project: MP3-M5Stack-Core2-AWS
+ * Project: ESP32-MP3-PLAYER
  * @brief Recursive LittleFS media folder scanner, track indexer, and per-folder playlist cache.
  *
  * Dependencies: Arduino.h, LittleFS.h, ArduinoJson.h, app_paths.h.
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
- * @see https://github.com/kiwiscanwifi/MP3-M5Stack-Core2-AWS
+ * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
  */
 #pragma once
@@ -17,12 +17,12 @@
 void scanFoldersLocked() {
   folderList.clear();
   folderList.push_back("/");
-  scanFoldersRecursiveLocked("/", 1);
+  scanFoldersRecursiveLocked(AppPaths::DIR_LIBRARY, 1);
   std::sort(folderList.begin(), folderList.end());
 }
 
 String getPlaylistPath(const String& folder) {
-  return (folder == "/" ? String(AppPaths::FOLDER_PLAYLIST_ROOT) : folder + AppPaths::FOLDER_PLAYLIST_ROOT);
+  return toLibraryFsPath(folder) + AppPaths::FOLDER_PLAYLIST_ROOT;
 }
 
 // Caller must hold audioMutex
@@ -41,7 +41,7 @@ void saveFolderPlaylistLocked(const String& folder, const std::vector<String>& t
 // Caller must hold audioMutex
 void scanTracksLocked() {
   std::vector<String> physicalTracks;
-  File dir = LittleFS.open(currentFolder);
+  File dir = LittleFS.open(toLibraryFsPath(currentFolder));
   if (!dir || !dir.isDirectory()) return;
 
   File file = dir.openNextFile();
@@ -91,7 +91,7 @@ void scanTracksLocked() {
 void switchFolderLocked(String folder, bool autoPlay = true, bool resetIndex = true) {
   stopPlaybackLocked();
   if (!folder.startsWith("/")) folder = "/" + folder;
-  ensureDirsExistLocked(folder);
+  ensureDirsExistLocked(toLibraryFsPath(folder));
 
   currentFolder = folder;
   if (resetIndex) {

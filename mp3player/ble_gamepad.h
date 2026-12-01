@@ -1,11 +1,11 @@
 /**
  * @file ble_gamepad.h
- * Project: MP3-M5Stack-Core2-AWS
+ * Project: ESP32-MP3-PLAYER
  * @brief ESP32 BLE GATTC HID & Battery service host for wireless gamepad media control.
  *
  * Dependencies: Arduino.h, esp_gap_ble_api.h, esp_gattc_api.h, esp_bt_defs.h.
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
- * @see https://github.com/kiwiscanwifi/MP3-M5Stack-Core2-AWS
+ * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
  */
 #pragma once

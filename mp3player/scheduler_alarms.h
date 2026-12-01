@@ -1,11 +1,11 @@
 /**
  * @file scheduler_alarms.h
- * Project: MP3-M5Stack-Core2-AWS
+ * Project: ESP32-MP3-PLAYER
  * @brief Alarm, quiet-hours, scheduled fade/stop rules, and sleep timer persistence & evaluation.
  *
  * Dependencies: Arduino.h, LittleFS.h, ArduinoJson.h, app_paths.h.
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
- * @see https://github.com/kiwiscanwifi/MP3-M5Stack-Core2-AWS
+ * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
  */
 #pragma once

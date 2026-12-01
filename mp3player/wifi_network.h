@@ -1,11 +1,11 @@
 /**
  * @file wifi_network.h
- * Project: MP3-M5Stack-Core2-AWS
+ * Project: ESP32-MP3-PLAYER
  * @brief Native ESP-IDF Wi-Fi STA/AP manager, static IPv4 config, mDNS, NTP, and auto-reconnect.
  *
  * Dependencies: Arduino.h, esp_wifi.h, mdns.h.
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
- * @see https://github.com/kiwiscanwifi/MP3-M5Stack-Core2-AWS
+ * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
  */
 #pragma once
@@ -280,13 +280,11 @@ void scanFoldersRecursiveLocked(const String& basePath, int depth) {
       int sl = dname.lastIndexOf('/');
       if (sl >= 0) dname = dname.substring(sl + 1);
       if (dname.length() > 0 && !dname.startsWith(".")) {
-        if (basePath == "/" && (dname == "public" || dname == "cdn" || dname == "lang" || dname == "logs")) {
-          entry.close();
-          entry = dir.openNextFile();
-          continue;
-        }
         String full = (basePath == "/") ? ("/" + dname) : (basePath + "/" + dname);
-        folderList.push_back(full);
+        String libPfx = String(AppPaths::DIR_LIBRARY);
+        String logical = full.startsWith(libPfx) ? full.substring(libPfx.length()) : full;
+        if (logical.length() == 0) logical = "/";
+        folderList.push_back(logical);
         scanFoldersRecursiveLocked(full, depth + 1);
       }
     }

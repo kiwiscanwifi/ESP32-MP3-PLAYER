@@ -1,6 +1,0 @@
-{
-  "name": "ATOM MP3 Alarm Studio",
-  "description": "Mobile web interface for your wireless Bluetooth MP3 Player and Alarm Clock.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

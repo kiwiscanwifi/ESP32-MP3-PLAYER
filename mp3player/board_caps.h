@@ -1,11 +1,11 @@
 /**
  * @file board_caps.h
- * Project: MP3-M5Stack-Core2-AWS
+ * Project: ESP32-MP3-PLAYER
  * @brief Compile-time and runtime hardware capability manifest builder (/capabilities, /identity, /peers).
  *
  * Dependencies: Arduino.h, ArduinoJson.h, board_config.h.
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
- * @see https://github.com/kiwiscanwifi/MP3-M5Stack-Core2-AWS
+ * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
  */
 #pragma once

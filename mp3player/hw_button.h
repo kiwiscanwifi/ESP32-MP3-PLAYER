@@ -1,11 +1,11 @@
 /**
  * @file hw_button.h
- * Project: MP3-M5Stack-Core2-AWS
+ * Project: ESP32-MP3-PLAYER
  * @brief Non-blocking physical button debounce, short-press, and long-press state machine.
  *
  * Dependencies: Arduino.h, board_config.h (BTN_PIN).
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
- * @see https://github.com/kiwiscanwifi/MP3-M5Stack-Core2-AWS
+ * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
  */
 #pragma once

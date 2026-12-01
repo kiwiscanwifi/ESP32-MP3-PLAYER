@@ -1,11 +1,11 @@
 /**
  * @file audio_pipeline.h
- * Project: MP3-M5Stack-Core2-AWS
+ * Project: ESP32-MP3-PLAYER
  * @brief Core 0 MP3 decoding pipeline, SPSC PCM ring buffer, linear resampler, and HTTP/HTTPS stream opener.
  *
  * Dependencies: Arduino.h, libhelix (MP3DecoderHelix), board_config.h, app_state.h.
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
- * @see https://github.com/kiwiscanwifi/MP3-M5Stack-Core2-AWS
+ * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
  */
 #pragma once
@@ -43,7 +43,7 @@ void applyBtCoexState() {
 #endif
 }
 
-// --- Native Bluedroid A2DP Data Callback (Core 0 BT task Ã¢â‚¬â€ MUST NEVER BLOCK OR LOCK MUTEX) ---
+// --- Native Bluedroid A2DP Data Callback (Core 0 BT task ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â MUST NEVER BLOCK OR LOCK MUTEX) ---
 int32_t a2dpDataCallback(uint8_t* data, int32_t len) {
   if (len < 0) {
     pcmRingClear();

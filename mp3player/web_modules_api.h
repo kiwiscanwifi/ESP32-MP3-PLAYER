@@ -1,11 +1,11 @@
 /**
  * @file web_modules_api.h
- * Project: MP3-M5Stack-Core2-AWS
+ * Project: ESP32-MP3-PLAYER
  * @brief REST API handlers for diagnostic logs, ASR voice words, BLE gamepad, capabilities, identity, and peers.
  *
  * Dependencies: Arduino.h, web_helpers.h, board_caps.h.
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
- * @see https://github.com/kiwiscanwifi/MP3-M5Stack-Core2-AWS
+ * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
  */
 #pragma once

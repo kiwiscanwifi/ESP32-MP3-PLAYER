@@ -97,11 +97,11 @@ Fetch `GET /capabilities` on startup and gate UI sections accordingly (e.g., for
 ## 4. Editable Setup / Rescue Portal (`GET /setup`, `/setup.html`)
 
 ### What Changed in Firmware
-- `GET /setup` (also used as the AP captive portal and fallback when `/index.html` is missing) now streams `/setup.html.gz` or `/setup.html` from LittleFS first, falling back to a minimal `PROGMEM` rescue stub (`SETUP_HTML`) only when LittleFS has no `setup.html`.
-- Uploading `setup.html` or `setup.html.gz` via `POST /upload` automatically routes to `/` (root of LittleFS) and removes the stale counterpart (`.html` vs `.html.gz`).
+- `GET /setup` (also used as the AP captive portal and fallback when `/public/index.html` is missing) now streams `/public/setup.html.gz` or `/public/setup.html` from LittleFS first, falling back to a minimal `PROGMEM` rescue stub (`SETUP_HTML`) only when LittleFS has no `setup.html`.
+- Uploading `setup.html`, `setup.html.gz`, `index.html`, `themes.json`, or `gui_version.json` via `POST /upload` routes into `/public/`, GUI JS/CSS/image assets route into `/public/resources/`, and CDN assets route into `/public/cdn/`, while private JSON databases live in `/config/` and are never exposed via static HTTP GET.
 
 ### Required Web GUI Changes
-- Treat `data/setup.html` as the authoritative editable setup portal asset alongside `index.html`.
+- Treat `data/public/setup.html` as the authoritative editable setup portal asset alongside `data/public/index.html`.
 - Ensure GUI deploy/upload scripts include `setup.html` (and/or `setup.html.gz`) when syncing Web GUI assets to the device.
 
 ---

@@ -1,11 +1,11 @@
 /**
  * @file bt_a2dp_manager.h
- * Project: MP3-M5Stack-Core2-AWS
+ * Project: ESP32-MP3-PLAYER
  * @brief Classic Bluetooth A2DP Source, AVRCP, GAP inquiry/bonding, and non-blocking reconnect state machine.
  *
  * Dependencies: Arduino.h, esp_bt.h, esp_a2dp_api.h, esp_avrc_api.h, esp_gap_bt_api.h.
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
- * @see https://github.com/kiwiscanwifi/MP3-M5Stack-Core2-AWS
+ * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
  */
 #pragma once
@@ -179,7 +179,7 @@ void btGapCallback(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t* param) {
           memcpy(pendingConnectBda, param->disc_res.bda, 6);
           pendingConnectReady = true;
           btConnPhase = BT_PHASE_INQUIRY_CONNECTING;
-          Serial.printf("[BT-CONNECT] Inquiry matched '%s' (%s) Ã¢â‚¬â€ connecting...\n",
+          Serial.printf("[BT-CONNECT] Inquiry matched '%s' (%s) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â connecting...\n",
                         devName.c_str(), formatBda(pendingConnectBda).c_str());
       #if HAS_CLASSIC_BT_A2DP
     esp_bt_gap_cancel_discovery();

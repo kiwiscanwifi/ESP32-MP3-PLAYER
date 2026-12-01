@@ -1,11 +1,11 @@
 /**
  * @file json_buf_writer.cpp
- * Project: MP3-M5Stack-Core2-AWS
+ * Project: ESP32-MP3-PLAYER
  * @brief Implementation of zero-allocation fixed-buffer JSON serializer.
  *
  * Dependencies: json_buf_writer.h.
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
- * @see https://github.com/kiwiscanwifi/MP3-M5Stack-Core2-AWS
+ * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
  */
 #include "json_buf_writer.h"

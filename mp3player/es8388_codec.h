@@ -1,11 +1,11 @@
 /**
  * @file es8388_codec.h
- * Project: MP3-M5Stack-Core2-AWS
+ * Project: ESP32-MP3-PLAYER
  * @brief M5Stack Module Audio (ES8388 I2S DAC + STM32G030F6P6 jack-detect co-MCU) I2C driver.
  *
  * Dependencies: Arduino.h, M5Unified.h, board_config.h (ES8388_I2C_ADDR, ES8388_MCU_ADDR).
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
- * @see https://github.com/kiwiscanwifi/MP3-M5Stack-Core2-AWS
+ * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
  */
 #pragma once

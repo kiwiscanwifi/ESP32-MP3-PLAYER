@@ -1,12 +1,31 @@
-node_modules/
+# Local secrets & runtime configuration (use config.example.json as template)
+**/config.json
+**/alarms.json
+**/schedules.json
+**/playlists.json
+**/devices.json
+**/audiobooks.json
+**/feeds.json
+**/playlist.json
+**/*.tmp
+**/logs/*.log
+!*.example.json
+
+# Local audio media
+**/*.mp3
+**/*.MP3
+
+# PlatformIO / ESP-IDF build artifacts
+mp3player_pio/.pio/
+mp3player_pio/managed_components/
+mp3player_pio/sdkconfig.m5stack-*
+mp3player_pio/dependencies.lock
+
+# Arduino / compiler outputs & OS/IDE files
 build/
-dist/
-coverage/
+*.bin
+*.elf
+*.map
 .DS_Store
-*.log
-.env*
-!.env.example
-public-old/
-.aistudio/
-config.json
-*.mp3
+Thumbs.db
+.vscode/

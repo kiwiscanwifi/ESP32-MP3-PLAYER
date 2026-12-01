@@ -1,12 +1,12 @@
 /**
  * @file web_api.h
- * Project: MP3-M5Stack-Core2-AWS
+ * Project: ESP32-MP3-PLAYER
  * @brief Consolidated HTTP REST API router, status serializer, config, playback, and BT endpoints.
  *
  * Dependencies: Arduino.h, json_buf_writer.h, board_caps.h, web_helpers.h, web_streaming.h,
  * web_upload_ota.h, web_modules_api.h.
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
- * @see https://github.com/kiwiscanwifi/MP3-M5Stack-Core2-AWS
+ * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
  */
 #pragma once
@@ -580,17 +580,21 @@ void handleFolderRename() {
   if (wasActive) stopAudioAndWaitUnlocked(true);
 
   xSemaphoreTake(audioMutex, portMAX_DELAY);
-  if (!LittleFS.exists(fromFolder)) {
+  String fromFs = toLibraryFsPath(fromFolder);
+  String toFs   = toLibraryFsPath(toFolder);
+  if (!LittleFS.exists(fromFs)) {
     xSemaphoreGive(audioMutex);
     sendJson(404, "{\"ok\":false,\"error\":\"Folder not found\"}");
     return;
   }
-  if (LittleFS.exists(toFolder)) {
+  if (LittleFS.exists(toFs)) {
     xSemaphoreGive(audioMutex);
     sendJson(409, "{\"ok\":false,\"error\":\"Target folder already exists\"}");
     return;
   }
-  if (!LittleFS.rename(fromFolder, toFolder)) {
+  ensureDirsExistLocked(toFs);
+  LittleFS.rmdir(toFs);
+  if (!LittleFS.rename(fromFs, toFs)) {
     xSemaphoreGive(audioMutex);
     sendJson(500, "{\"ok\":false,\"error\":\"Rename failed\"}");
     return;
@@ -653,7 +657,8 @@ void handleFolderDelete() {
   if (wasActive) stopAudioAndWaitUnlocked(true);
 
   xSemaphoreTake(audioMutex, portMAX_DELAY);
-  File dir = LittleFS.open(targetFolder);
+  String targetFs = toLibraryFsPath(targetFolder);
+  File dir = LittleFS.open(targetFs);
   if (!dir || !dir.isDirectory()) {
     if (dir) dir.close();
     xSemaphoreGive(audioMutex);
@@ -667,7 +672,7 @@ void handleFolderDelete() {
       String fname = String(entry.name());
       int sl = fname.lastIndexOf('/');
       if (sl >= 0) fname = fname.substring(sl + 1);
-      filesToRemove.push_back(targetFolder + "/" + fname);
+      filesToRemove.push_back(targetFs + "/" + fname);
     }
     entry.close();
     entry = dir.openNextFile();
@@ -676,7 +681,7 @@ void handleFolderDelete() {
   for (const auto& p : filesToRemove) {
     LittleFS.remove(p);
   }
-  bool removed = LittleFS.rmdir(targetFolder);
+  bool removed = LittleFS.rmdir(targetFs);
   if (wasActive) {
     currentFolder = "/";
     if (config.default_folder == targetFolder) {

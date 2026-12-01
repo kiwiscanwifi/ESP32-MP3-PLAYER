@@ -1,11 +1,11 @@
 /**
  * @file ci1302_asr.h
- * Project: MP3-M5Stack-Core2-AWS
+ * Project: ESP32-MP3-PLAYER
  * @brief M5Stack Unit/Module ASR (CI1302) UART protocol parser and voice command mapper.
  *
  * Dependencies: Arduino.h, LittleFS.h, ArduinoJson.h, board_config.h (ASR_RX_PIN, ASR_TX_PIN).
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
- * @see https://github.com/kiwiscanwifi/MP3-M5Stack-Core2-AWS
+ * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
  */
 #pragma once

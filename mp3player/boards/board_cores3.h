@@ -1,12 +1,12 @@
 /**
  * @file board_cores3.h
- * Project: MP3-M5Stack-Core2-AWS
+ * Project: ESP32-MP3-PLAYER
  * @brief Hardware pinout and capability profile for M5Stack CoreS3 (ESP32-S3).
  *
  * Dependencies: ESP32-S3, AW88298 I2S Amp, AXP2101 PMIC, BM8563 RTC,
  * MicroSD (CS=4), optional W5500 LAN Module 13.2 (CS=1, INT=10), CI1302 ASR (Port C).
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
- * @see https://github.com/kiwiscanwifi/MP3-M5Stack-Core2-AWS
+ * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
  */
 #pragma once

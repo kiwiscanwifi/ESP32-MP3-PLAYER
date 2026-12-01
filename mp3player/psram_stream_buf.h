@@ -1,11 +1,11 @@
 /**
  * @file psram_stream_buf.h
- * Project: MP3-M5Stack-Core2-AWS
+ * Project: ESP32-MP3-PLAYER
  * @brief Lock-free 512 KB PSRAM ring buffer for HTTP/HTTPS audio stream pre-buffering.
  *
  * Dependencies: Arduino.h, Client.h, ESP32 PSRAM allocator (ps_malloc).
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
- * @see https://github.com/kiwiscanwifi/MP3-M5Stack-Core2-AWS
+ * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
  */
 #pragma once

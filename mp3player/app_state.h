@@ -1,11 +1,11 @@
 /**
  * @file app_state.h
- * Project: MP3-M5Stack-Core2-AWS
+ * Project: ESP32-MP3-PLAYER
  * @brief Global runtime state, FreeRTOS synchronization primitives, audio/PCM ring buffers, and network/BT state.
  *
  * Dependencies: Arduino.h, app_models.h, web_server.h.
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
- * @see https://github.com/kiwiscanwifi/MP3-M5Stack-Core2-AWS
+ * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
  */
 #pragma once
