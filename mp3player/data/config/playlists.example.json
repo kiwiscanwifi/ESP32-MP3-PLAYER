@@ -1,0 +1,16 @@
+[
+  {
+    "id": "pl_favorites",
+    "name": "Morning Favorites",
+    "items": [
+      {
+        "folder": "/",
+        "track": "sample_track_01.mp3"
+      },
+      {
+        "folder": "/chill",
+        "track": "ambient_loop.mp3"
+      }
+    ]
+  }
+]

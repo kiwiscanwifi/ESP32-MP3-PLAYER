@@ -1,0 +1,12 @@
+[
+  {
+    "name": "Living Room Player",
+    "url": "http://192.168.0.68",
+    "version": "2.1.261127"
+  },
+  {
+    "name": "Workshop CoreS3",
+    "url": "http://192.168.0.72",
+    "version": "2.1.261127"
+  }
+]

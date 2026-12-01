@@ -1,0 +1,7 @@
+{
+  "emerald":   { "bg": "#000808", "card": "#081418", "border": "#182838", "topBar": "#081018", "accent": "#10B880", "textMain": "#FFFFFF", "textMuted": "#90A4B8" },
+  "cyan":      { "bg": "#000C10", "card": "#081820", "border": "#103040", "topBar": "#081420", "accent": "#00B4D8", "textMain": "#FFFFFF", "textMuted": "#78D0F8" },
+  "amber":     { "bg": "#100C00", "card": "#181008", "border": "#382410", "topBar": "#180C08", "accent": "#FFA400", "textMain": "#FFFFFF", "textMuted": "#D09800" },
+  "mono":      { "bg": "#000000", "card": "#101010", "border": "#282828", "topBar": "#080808", "accent": "#FFFFFF", "textMain": "#FFFFFF", "textMuted": "#A0A0A0" },
+  "cyberpunk": { "bg": "#080410", "card": "#100C28", "border": "#301850", "topBar": "#100820", "accent": "#D844E8", "textMain": "#FFFFFF", "textMuted": "#C084F8" }
+}

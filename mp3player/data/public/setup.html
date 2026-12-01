@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MP3 Player Setup</title>
+  <style>
+    body { font-family: sans-serif; background: #121212; color: #fff; padding: 18px; max-width: 480px; margin: auto; }
+    h2 { color: #10b981; margin-top: 0; }
+    .card { background: #1c222b; border: 1px solid #2d3542; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+    label { font-size: 13px; color: #9ca3af; display: block; margin-top: 10px; }
+    .chk { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: #e5e7eb; font-size: 13px; }
+    .chk input { width: auto; margin: 0; }
+    input, select { width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #374151; background: #111827; color: #fff; margin-top: 4px; box-sizing: border-box; }
+    input:disabled { opacity: 0.45; }
+    button { width: 100%; padding: 12px; margin-top: 14px; background: #10b981; color: #000; font-weight: bold; font-size: 15px; border: none; border-radius: 6px; cursor: pointer; }
+    .scan-btn { background: #374151; color: #fff; padding: 8px; font-size: 12px; margin-top: 6px; }
+    .net-item { padding: 8px; border-bottom: 1px solid #282828; cursor: pointer; font-size: 13px; display: flex; justify-content: space-between; }
+    .net-item:hover { background: #28303d; }
+  </style>
+</head>
+<body>
+  <h2>&#9881; MP3 Player Setup</h2>
+  <div class="card">
+    <div style="font-size:13px; color:#9ca3af; margin-bottom:10px">Configure home Wi-Fi, IP settings, and Bluetooth speaker.</div>
+
+    <label>Wi-Fi Network (SSID)</label>
+    <input type="text" id="ssid" placeholder="Home Wi-Fi Network">
+    <button class="scan-btn" id="btn-wifi-scan" onclick="scanWifi()">&#128269; Scan Nearby Wi-Fi Networks</button>
+    <div id="wifi-list" style="margin-top:8px; max-height:160px; overflow-y:auto"></div>
+
+    <label>Wi-Fi Password</label>
+    <input type="password" id="pass" placeholder="Network Password">
+
+    <label class="chk"><input type="checkbox" id="dhcp" onchange="toggleStatic()"> Enable DHCP (off = Static IP)</label>
+    <div id="static-fields">
+      <label>Static IP</label><input type="text" id="ip" value="192.168.0.68">
+      <label>Subnet Mask</label><input type="text" id="subnet" value="255.255.255.0">
+      <label>Gateway / DNS / NTP</label><input type="text" id="gw" value="192.168.0.1">
+    </div>
+
+    <label class="chk"><input type="checkbox" id="mdns_en"> Enable mDNS (.local, uses ~6 KB RAM)</label>
+    <label>Device Name (mDNS)</label>
+    <input type="text" id="mdns" value="mp3">
+
+    <label>Bluetooth Speaker Name</label>
+    <input type="text" id="bt" placeholder="e.g. Ryobi P760 or JBL Flip 5">
+    <button class="scan-btn" id="btn-bt-scan" onclick="scanBt()">&#128269; Scan Nearby Bluetooth Speakers</button>
+    <div id="bt-list" style="margin-top:8px; max-height:160px; overflow-y:auto"></div>
+
+    <button onclick="saveAndReboot()">Save &amp; Connect</button>
+  </div>
+  <div id="msg" style="text-align:center; font-size:13px; color:#10b981"></div>
+
+  <script>
+    let btPollTimer = null;
+
+    function toggleStatic() {
+      const off = document.getElementById('dhcp').checked;
+      document.getElementById('ip').disabled = off;
+      document.getElementById('subnet').disabled = off;
+      document.getElementById('gw').disabled = off;
+    }
+
+    fetch('/config').then(r=>r.json()).then(c=>{
+      if (c.wifi_ssid && c.wifi_ssid !== 'Your_WiFi_SSID') document.getElementById('ssid').value = c.wifi_ssid;
+      if (c.has_wifi_password) document.getElementById('pass').placeholder = 'Saved (leave blank to keep)';
+      document.getElementById('dhcp').checked = !!c.dhcp_enabled;
+      if (c.static_ip) document.getElementById('ip').value = c.static_ip;
+      if (c.subnet) document.getElementById('subnet').value = c.subnet;
+      if (c.gateway) document.getElementById('gw').value = c.gateway;
+      document.getElementById('mdns_en').checked = !!c.mdns_enabled;
+      if (c.mdns_name) document.getElementById('mdns').value = c.mdns_name;
+      if (c.bt_speaker && c.bt_speaker !== 'Your_Speaker_Name') document.getElementById('bt').value = c.bt_speaker;
+      toggleStatic();
+    }).catch(()=>{});
+
+    function renderScanList(containerId, items, emptyMsg, onSelect) {
+      const el = document.getElementById(containerId);
+      el.innerHTML = '';
+
+      if (!items || !items.length) {
+        const empty = document.createElement('div');
+        empty.style.cssText = 'color:#aaa;font-size:12px;padding:6px';
+        empty.textContent = emptyMsg || 'No items found.';
+        el.appendChild(empty);
+        return;
+      }
+
+      items.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'net-item';
+
+        const title = document.createElement('strong');
+        const label = item.ssid || item.name || '';
+        title.textContent = label;
+
+        const rssi = document.createElement('span');
+        rssi.textContent = (typeof item.rssi === 'number') ? `${item.rssi} dBm` : '';
+
+        row.appendChild(title);
+        row.appendChild(rssi);
+        row.addEventListener('click', () => onSelect(label));
+        el.appendChild(row);
+      });
+    }
+
+    function setListMsg(containerId, text, color) {
+      const el = document.getElementById(containerId);
+      el.innerHTML = '';
+      const msg = document.createElement('div');
+      msg.style.cssText = `color:${color || '#aaa'};font-size:12px;padding:6px`;
+      msg.textContent = text;
+      el.appendChild(msg);
+    }
+
+    function scanWifi() {
+      const btn = document.getElementById('btn-wifi-scan');
+      btn.disabled = true;
+      setListMsg('wifi-list', 'Scanning 2.4 GHz airwaves...');
+      fetch('/wifi_scan').then(r=>r.json()).then(nets=>{
+        btn.disabled = false;
+        renderScanList('wifi-list', nets, 'No networks found.', selectSsid);
+      }).catch(()=>{
+        btn.disabled = false;
+        setListMsg('wifi-list', 'Wi-Fi scan failed. Please retry.', '#ef4444');
+      });
+    }
+
+    function selectSsid(name) {
+      document.getElementById('ssid').value = name;
+      document.getElementById('pass').focus();
+    }
+
+    function scanBt() {
+      if (btPollTimer) { clearInterval(btPollTimer); btPollTimer = null; }
+      const btn = document.getElementById('btn-bt-scan');
+      btn.disabled = true;
+      setListMsg('bt-list', 'Inquiring Bluetooth airwaves (~6.5s)... Ensure speaker is in pairing mode.');
+
+      fetch('/bt_scan_start').then(r=>r.json()).then(()=>{
+        let polls = 0;
+        const pollOnce = () => {
+          polls++;
+          fetch('/bt_scan_results').then(r=>r.json()).then(data=>{
+            const devs = data.devices || [];
+            if (!data.scanning || polls >= 10) {
+              if (btPollTimer) { clearInterval(btPollTimer); btPollTimer = null; }
+              btn.disabled = false;
+              renderScanList('bt-list', devs, 'No Bluetooth devices found. Ensure speaker is in pairing mode.', selectBt);
+            } else if (devs.length) {
+              renderScanList('bt-list', devs, '', selectBt);
+            }
+          }).catch(()=>{
+            if (btPollTimer) { clearInterval(btPollTimer); btPollTimer = null; }
+            btn.disabled = false;
+            setListMsg('bt-list', 'Bluetooth scan error. Please retry.', '#ef4444');
+          });
+        };
+        btPollTimer = setInterval(pollOnce, 1000);
+        setTimeout(pollOnce, 600);
+      }).catch(()=>{
+        btn.disabled = false;
+        setListMsg('bt-list', 'Failed to start Bluetooth scan.', '#ef4444');
+      });
+    }
+
+    function selectBt(name) {
+      document.getElementById('bt').value = name.replace(" (Connected)", "");
+    }
+
+    function saveAndReboot() {
+      const msgEl = document.getElementById('msg');
+      const gw = document.getElementById('gw').value.trim() || '192.168.0.1';
+      const payload = {
+        wifi_ssid: document.getElementById('ssid').value,
+        wifi_password: document.getElementById('pass').value,
+        dhcp_enabled: document.getElementById('dhcp').checked,
+        static_ip: document.getElementById('ip').value.trim(),
+        subnet: document.getElementById('subnet').value.trim(),
+        gateway: gw,
+        dns_server: gw,
+        ntp_server: gw,
+        mdns_enabled: document.getElementById('mdns_en').checked,
+        mdns_name: document.getElementById('mdns').value,
+        bt_speaker: document.getElementById('bt').value
+      };
+      msgEl.style.color = '#10b981';
+      msgEl.textContent = 'Saving settings and rebooting device...';
+      fetch('/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      }).then(async r => {
+        if (!r.ok) {
+          const errText = await r.text();
+          msgEl.style.color = '#ef4444';
+          msgEl.textContent = 'Save failed: ' + errText;
+        }
+      }).catch(()=>{
+        msgEl.style.color = '#ef4444';
+        msgEl.textContent = 'Network error while saving settings.';
+      });
+    }
+  </script>
+</body>
+</html>

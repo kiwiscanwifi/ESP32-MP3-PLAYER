@@ -1,0 +1,10 @@
+[
+  {
+    "id": "ab_example_1",
+    "title": "Example Audiobook",
+    "folder": "/audiobooks",
+    "track": "chapter_01.mp3",
+    "pos_sec": 0,
+    "dur_sec": 1800
+  }
+]

@@ -1,0 +1,16 @@
+{
+  "wifi_ssid": "YOUR_WIFI_SSID",
+  "wifi_password": "YOUR_WIFI_PASSWORD",
+  "mdns_name": "mp3",
+  "bt_speaker": "My Bluetooth Speaker",
+  "bt_speakers": [
+    "My Bluetooth Speaker"
+  ],
+  "default_volume": 80,
+  "default_folder": "/",
+  "timezone": "NZST-12NZDT,M9.5.0,M4.1.0/3",
+  "alarm_fade_sec": 30,
+  "play_on_boot": false,
+  "shuffle": false,
+  "loop_single": false
+}

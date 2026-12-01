@@ -1,0 +1,8 @@
+[
+  { "id": 1, "phrase": "play music",   "action": "toggle",   "enabled": true },
+  { "id": 2, "phrase": "next track",   "action": "next",     "enabled": true },
+  { "id": 3, "phrase": "previous",     "action": "prev",     "enabled": true },
+  { "id": 4, "phrase": "volume up",    "action": "vol_up",   "enabled": true },
+  { "id": 5, "phrase": "volume down",  "action": "vol_down", "enabled": true },
+  { "id": 6, "phrase": "stop audio",   "action": "stop",     "enabled": true }
+]

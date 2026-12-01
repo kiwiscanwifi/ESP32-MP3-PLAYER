@@ -1,0 +1,587 @@
+<!-- Build: 261127 -->
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ATOM MP3 Alarm Studio</title>
+  <meta name="description" content="Mobile web interface for your wireless Bluetooth MP3 Player and Alarm Clock.">
+  <meta property="og:title" content="ATOM MP3 Alarm Studio">
+  <meta property="og:description" content="Mobile web interface for your wireless Bluetooth MP3 Player and Alarm Clock.">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#13171f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta id="meta-apple-title" name="apple-mobile-web-app-title" content="ATOM MP3">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2313171f'/%3E%3Ccircle cx='32' cy='32' r='22' fill='%2310b981' fill-opacity='.14'/%3E%3Cpath d='M25 22v19.5a5.5 5.5 0 1 1-3.5-5.1V20.5a2 2 0 0 1 1.6-2l17-3.4a2 2 0 0 1 2.4 2v17.4a5.5 5.5 0 1 1-3.5-5.1V20.6l-14 2.8Z' fill='%2310b981'/%3E%3C/svg%3E">
+  <link id="pwa-apple-icon" rel="apple-touch-icon" href="">
+  <link id="pwa-manifest" rel="manifest" href="">
+  <link rel="stylesheet" href="/cdn/tailwind-fallback.css">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+  <script>
+    document.documentElement.classList.add('no-tw');
+    if (navigator.onLine !== false) {
+      var tw = document.createElement('script');
+      tw.src = 'https://cdn.tailwindcss.com';
+      tw.async = true;
+      tw.onload = function () {
+        if (window.tailwind) {
+          tailwind.config = {
+            darkMode: 'class',
+            theme: {
+              extend: {
+                fontFamily: {
+                  sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+                  mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace']
+                },
+                colors: { canvas: '#0b0d11', surface: '#13171f', elevated: '#1b212c', line: '#232934' }
+              }
+            }
+          };
+          requestAnimationFrame(function () { document.documentElement.classList.remove('no-tw'); });
+        }
+      };
+      document.head.appendChild(tw);
+    }
+  </script>
+  <script defer src="/cdn/lucide.min.js" onerror="var s=document.createElement('script');s.src='https://unpkg.com/lucide@latest';s.onload=function(){if(window.refreshIcons)refreshIcons();};document.head.appendChild(s);"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body class="bg-[#06080b] text-zinc-100 font-sans antialiased h-[100dvh] sm:py-4 flex items-center justify-center overflow-hidden">
+
+  <!-- Single-Column Mobile App Shell -->
+  <div id="app-shell" class="relative w-full sm:max-w-[430px] h-[100dvh] sm:h-[min(calc(100dvh-32px),860px)] flex flex-col items-stretch bg-canvas sm:border sm:border-line sm:rounded-[26px] sm:shadow-[0_24px_70px_rgba(0,0,0,0.7)] overflow-hidden">
+
+    <!-- Common Header (App Name, Clock, Bluetooth Connection, Playing Status & Quick Play/Pause) -->
+    <header class="w-full shrink-0 bg-surface/95 backdrop-blur-md border-b border-line px-3.5 py-2.5 space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <button type="button" onclick="openSettingsSub('players')" class="flex items-center gap-1.5 min-w-0 px-1.5 -ml-1.5 h-8 rounded-lg hover:bg-elevated transition-colors" title="Switch MP3 player">
+          <i data-lucide="radio" class="w-4 h-4 text-emerald-500 shrink-0"></i>
+          <span id="app-name" class="text-sm font-bold tracking-tight text-white truncate max-w-[125px]">ATOM MP3</span>
+          <i data-lucide="chevrons-up-down" class="w-3.5 h-3.5 text-zinc-400 shrink-0"></i>
+          <span class="text-zinc-600 text-xs shrink-0" aria-hidden="true">&middot;</span>
+          <span id="clock" class="font-mono text-xs font-medium text-zinc-400 tabular-nums whitespace-nowrap shrink-0">--:--</span>
+        </button>
+
+        <div class="flex items-center gap-1.5 min-w-0">
+          <button type="button" onclick="openSettingsSub('bt')" class="flex items-center gap-1.5 min-w-0 px-2 h-8 rounded-lg hover:bg-elevated transition-colors" title="Bluetooth speaker connection">
+            <span id="hdr-bt-icon" class="text-amber-400 shrink-0 flex items-center"><i data-lucide="bluetooth" class="w-3.5 h-3.5"></i></span>
+            <span id="hdr-bt-text" class="text-xs font-semibold truncate max-w-[125px] text-amber-400">Checking</span>
+          </button>
+          <button type="button" onclick="manualRefresh()" class="btn w-8 h-8 min-h-[32px] p-0 rounded-lg shrink-0" title="Refresh status" aria-label="Refresh status">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 pt-2 border-t border-line/80">
+        <button type="button" onclick="switchTab('play')" class="flex-1 min-w-0 flex items-center gap-1.5 text-left py-0.5" title="Open Play view">
+          <span id="hdr-play-state" class="text-xs font-bold shrink-0 text-zinc-400 whitespace-nowrap">Paused</span>
+          <span class="text-zinc-600 text-xs shrink-0" aria-hidden="true">&middot;</span>
+          <span id="hdr-track" class="text-xs font-medium text-zinc-200 truncate">--</span>
+        </button>
+        <button type="button" id="hdr-play-btn" onclick="cmd('/toggle')" class="btn btn-p w-9 h-9 min-h-[36px] p-0 rounded-lg shrink-0" aria-label="Play or pause">
+          <i data-lucide="play" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Scrollable Changing Content Container -->
+    <main id="app-scroll" class="w-full flex-1 overflow-y-auto overscroll-contain px-3.5 py-3.5 space-y-3.5 min-w-0">
+
+      <!-- Global Critical Banners -->
+      <div id="alarm-banner" class="hidden bg-red-950/90 border border-red-500 rounded-2xl p-4 text-center space-y-3">
+        <div class="flex items-center justify-center gap-2 text-base font-bold text-white">
+          <i data-lucide="alarm-clock" class="w-5 h-5 text-red-400"></i><span>ALARM ACTIVE</span>
+        </div>
+        <button type="button" onclick="cmd('/cancel_alarm')" class="w-full min-h-[48px] px-4 rounded-xl bg-white hover:bg-zinc-100 text-red-950 font-bold text-sm">
+          STOP / SILENCE ALARM
+        </button>
+      </div>
+
+      <div id="upload-banner" class="hidden bg-violet-950/90 border border-violet-500/80 rounded-xl px-3.5 py-2.5 text-xs text-violet-100 flex items-center gap-2.5">
+        <i data-lucide="upload-cloud" class="w-4 h-4 text-violet-300 shrink-0"></i>
+        <span id="upload-banner-text">Uploading files... Audio streaming paused to maximize Wi-Fi transfer speed.</span>
+      </div>
+
+      <div id="warn-banner" class="hidden bg-amber-950/80 border border-amber-500/70 rounded-xl px-3.5 py-2.5 text-xs text-amber-100 flex items-center justify-between gap-2.5">
+        <span id="warn-text" class="min-w-0 break-words"></span>
+        <button type="button" onclick="$('warn-banner').classList.add('hidden')" class="btn btn-sm shrink-0">Dismiss</button>
+      </div>
+
+      <div id="quiet-banner" class="hidden bg-indigo-950/75 border border-indigo-400/40 rounded-xl px-3.5 py-2 text-xs text-indigo-100 flex items-center justify-between gap-2">
+        <span class="flex items-center gap-2 min-w-0"><i data-lucide="moon" class="w-3.5 h-3.5 text-indigo-300 shrink-0"></i><span id="quiet-banner-text" class="truncate">Quiet Hours active</span></span>
+        <button type="button" onclick="switchTab('schedule')" class="text-indigo-300 hover:text-white font-semibold whitespace-nowrap shrink-0">Schedule &rarr;</button>
+      </div>
+
+      <!-- TAB 1: PLAY -->
+      <section id="tab-play" class="tab-panel active space-y-3.5">
+        <div class="card p-4 space-y-3.5">
+          <div class="flex flex-col items-center text-center space-y-3">
+            <button type="button" id="np-cover-btn" onclick="openActiveCoverEditor()" aria-label="Change cover art" title="Tap to change cover art" class="w-56 h-56 sm:w-60 sm:h-60 rounded-2xl bg-elevated border border-line/80 shadow-xl shadow-black/40 relative overflow-hidden group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
+              <img id="np-cover-img" alt="Now playing cover art" referrerpolicy="no-referrer" class="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.02] cover-img-transition">
+              <div id="np-icon" class="hidden w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#12161f] via-[#0d1017] to-[#07090d] p-4 text-center select-none relative">
+                <div class="w-20 h-20 rounded-full border border-emerald-500/25 bg-emerald-500/10 flex items-center justify-center mb-2.5 shadow-inner relative">
+                  <div class="absolute inset-2 rounded-full border border-white/10"></div>
+                  <i data-lucide="music" class="w-8 h-8 text-emerald-400"></i>
+                </div>
+                <span class="text-xs font-semibold text-zinc-300">No Cover Art</span>
+                <span class="text-[11px] text-zinc-500 mt-0.5">Tap to choose artwork</span>
+              </div>
+              <span class="absolute bottom-2.5 right-2.5 w-9 h-9 rounded-xl bg-black/65 backdrop-blur-xs border border-white/15 flex items-center justify-center text-zinc-200 group-hover:text-emerald-400 transition-colors z-10" aria-hidden="true">
+                <i data-lucide="image-plus" class="w-4 h-4"></i>
+              </span>
+            </button>
+            <div class="w-full min-w-0 px-1">
+              <div class="flex items-center justify-center gap-1.5 text-xs text-zinc-400 flex-wrap">
+                <span id="np-state" class="font-semibold text-emerald-400">Loading...</span>
+                <span aria-hidden="true">&middot;</span>
+                <span id="np-mode" class="text-zinc-300 font-medium">Music</span>
+                <span id="np-folder-sep" aria-hidden="true">&middot;</span>
+                <span id="np-folder" class="font-mono text-zinc-400 truncate max-w-[140px]">/</span>
+              </div>
+              <h1 id="np-title" class="mt-1.5 text-lg font-bold text-white leading-snug break-words" style="text-wrap:balance">--</h1>
+              <p id="np-subtitle" class="hidden mt-1 text-xs text-zinc-400 leading-snug break-words"></p>
+            </div>
+          </div>
+          <div id="np-progress-wrap" class="hidden pt-2 border-t border-line/70 space-y-1.5">
+            <div class="flex items-center gap-2">
+              <span id="np-pos" class="font-mono text-[11px] text-zinc-400 tabular-nums shrink-0 w-10">00:00</span>
+              <input type="range" id="np-seek" min="0" max="1000" value="0" class="flex-1 min-w-0 h-7 block" aria-label="Playback position">
+              <span id="np-dur" class="font-mono text-[11px] text-zinc-400 tabular-nums shrink-0 w-10 text-right">--:--</span>
+            </div>
+            <div id="np-bookmark-note" class="text-[11px] text-amber-400/90 text-right min-h-[14px]"></div>
+          </div>
+          <!-- Episode Notes Card on Now Playing -->
+          <div id="np-podcast-notes" class="hidden pt-2.5 border-t border-line/70 text-left space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="flex items-center gap-1.5 text-xs font-semibold text-zinc-300">
+                <i data-lucide="file-text" class="w-3.5 h-3.5 text-sky-400"></i>
+                <span>Episode Notes</span>
+              </span>
+              <button type="button" onclick="openCurrentPodcastEpModal()" class="text-[11px] text-sky-400 hover:text-white font-medium">Read more &rarr;</button>
+            </div>
+            <p id="np-podcast-desc-text" class="text-xs text-zinc-400 leading-relaxed whitespace-pre-line line-clamp-3 select-text"></p>
+            <div id="np-podcast-nav" class="flex items-center justify-between gap-2 pt-2 border-t border-line/50 text-xs">
+              <button type="button" id="np-pod-prev" onclick="navPodcastPrev()" class="btn btn-sm text-[11px] font-semibold px-2 py-1 flex items-center gap-1 text-zinc-300">
+                <i data-lucide="chevron-left" class="w-3 h-3 text-sky-400"></i><span>Previous Ep</span>
+              </button>
+              <span id="np-pod-pos" class="font-mono text-[11px] text-zinc-400 tabular-nums">Episode --</span>
+              <button type="button" id="np-pod-next" onclick="navPodcastNext()" class="btn btn-sm text-[11px] font-semibold px-2 py-1 flex items-center gap-1 text-zinc-300">
+                <span>Next Ep</span><i data-lucide="chevron-right" class="w-3 h-3 text-sky-400"></i>
+              </button>
+            </div>
+          </div>
+          <div class="pt-3 border-t border-line flex items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2 min-w-0">
+              <i data-lucide="bluetooth" class="w-4 h-4 text-zinc-400 shrink-0"></i>
+              <span id="play-bt-status" class="font-medium text-amber-400 truncate">Checking speaker...</span>
+            </div>
+            <button type="button" onclick="openSettingsSub('bt')" class="font-semibold text-zinc-300 hover:text-emerald-400 whitespace-nowrap shrink-0 py-1">
+              Speakers &rarr;
+            </button>
+          </div>
+        </div>
+
+        <div class="card p-4 space-y-2.5">
+          <div class="grid grid-cols-4 gap-2">
+            <button type="button" id="btn-prev" onclick="handleMainPrev()" class="btn min-h-[50px]" aria-label="Previous"><i data-lucide="skip-back" class="w-5 h-5"></i></button>
+            <button type="button" id="btn-play" onclick="cmd('/toggle')" class="btn btn-p col-span-2 min-h-[50px] text-sm"><i data-lucide="play" class="w-5 h-5"></i><span>Play</span></button>
+            <button type="button" id="btn-next" onclick="handleMainNext()" class="btn min-h-[50px]" aria-label="Next"><i data-lucide="skip-forward" class="w-5 h-5"></i></button>
+          </div>
+          <div id="play-music-row" class="grid grid-cols-2 gap-2">
+            <button type="button" id="btn-shuf" onclick="cmd('/shuffle')" class="btn"><i data-lucide="shuffle" class="w-4 h-4"></i><span>Shuffle</span></button>
+            <button type="button" id="btn-loop" onclick="cmd('/loop')" class="btn"><i data-lucide="repeat" class="w-4 h-4"></i><span>Loop Track</span></button>
+          </div>
+          <div id="play-book-row" class="hidden grid grid-cols-2 gap-2">
+            <button type="button" onclick="seekMain(-15)" class="btn"><i data-lucide="rotate-ccw" class="w-4 h-4 text-amber-400"></i><span>Back 15s</span></button>
+            <button type="button" onclick="seekMain(30)" class="btn"><i data-lucide="rotate-cw" class="w-4 h-4 text-amber-400"></i><span>Forward 30s</span></button>
+          </div>
+        </div>
+
+        <div class="card p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="flex items-center gap-2 text-sm font-semibold"><i data-lucide="volume-2" class="w-4 h-4 text-emerald-500"></i>Volume</span>
+            <span class="font-mono text-sm font-bold text-white tabular-nums"><span id="v">80</span>%</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="stepVolume(-10)" class="btn w-11 h-11 p-0 shrink-0" aria-label="Decrease volume 10 percent" title="-10%"><i data-lucide="minus" class="w-4 h-4"></i></button>
+            <div class="flex-1 min-w-0">
+              <input type="range" id="vol-slider" min="0" max="100" step="10" value="80" class="w-full h-10 block" aria-label="Volume percentage in steps of 10">
+              <div class="vol-ticks flex justify-between px-1 text-[9px] font-mono text-zinc-500 tabular-nums select-none" aria-hidden="true"></div>
+            </div>
+            <button type="button" onclick="stepVolume(10)" class="btn w-11 h-11 p-0 shrink-0" aria-label="Increase volume 10 percent" title="+10%"><i data-lucide="plus" class="w-4 h-4"></i></button>
+          </div>
+        </div>
+
+        <div class="card p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="flex items-center gap-2 text-sm font-semibold"><i data-lucide="moon" class="w-4 h-4 text-emerald-500"></i>Sleep Timer</span>
+            <span id="sleep-status" class="font-mono text-xs font-semibold text-emerald-400 tabular-nums">Off</span>
+          </div>
+          <div class="grid grid-cols-4 gap-2">
+            <button type="button" onclick="cmd('/sleep?m=15')" class="btn font-mono">15m</button>
+            <button type="button" onclick="cmd('/sleep?m=30')" class="btn font-mono">30m</button>
+            <button type="button" onclick="cmd('/sleep?m=60')" class="btn font-mono">60m</button>
+            <button type="button" onclick="cmd('/sleep?m=0')" class="btn btn-d" aria-label="Cancel sleep timer">Off</button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 px-1 text-[11px] text-zinc-400 font-mono tabular-nums">
+          <span id="mobile-storage">-- / -- KB</span>
+          <span id="mobile-poll">Poll 5s</span>
+          <span id="mobile-api" class="truncate max-w-[120px]">Local</span>
+        </div>
+      </section>
+
+      <!-- TAB 2: LIBRARY (Music, Audio Books, Radio & Podcasts) -->
+      <section id="tab-tracks" class="tab-panel space-y-3.5">
+        <div class="grid grid-cols-3 gap-1 p-1 card rounded-xl" role="tablist" aria-label="Library media mode">
+          <button type="button" role="tab" data-lm="music" onclick="setLibraryMode('music')" class="lm-tab min-h-[42px] rounded-lg text-xs font-semibold whitespace-nowrap">Music</button>
+          <button type="button" role="tab" data-lm="audiobooks" onclick="setLibraryMode('audiobooks')" class="lm-tab min-h-[42px] rounded-lg text-xs font-semibold whitespace-nowrap">Audio Books</button>
+          <button type="button" role="tab" data-lm="radio" onclick="setLibraryMode('radio')" class="lm-tab min-h-[42px] rounded-lg text-xs font-semibold whitespace-nowrap">Radio</button>
+        </div>
+
+        <div class="relative flex items-center">
+          <i data-lucide="search" class="w-4 h-4 text-zinc-400 absolute left-3.5 pointer-events-none"></i>
+          <input type="search" id="track-search" oninput="onTrackSearch(this.value)" placeholder="Search tracks or playlists..." aria-label="Search library" class="inp pl-10 pr-10 text-sm">
+          <button type="button" id="track-search-clear" onclick="clearTrackSearch()" class="hidden absolute right-1.5 w-8 h-8 rounded-lg flex items-center justify-center text-zinc-400 hover:text-white hover:bg-elevated" aria-label="Clear search">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Mode 1: Music (Folders & Playlists) -->
+        <div id="lib-music-view" class="space-y-3.5">
+          <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface border border-line" role="tablist" aria-label="Music browse source">
+            <button type="button" role="tab" data-tv="folders" onclick="setTracksView('folders')" class="tv-tab min-h-[38px] rounded-lg text-xs font-semibold">Folders</button>
+            <button type="button" role="tab" data-tv="playlists" onclick="setTracksView('playlists')" class="tv-tab min-h-[38px] rounded-lg text-xs font-semibold">Playlists</button>
+          </div>
+
+          <div id="tracks-folders-view" class="space-y-3.5">
+            <div class="card p-3.5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h2 class="text-xs font-bold text-zinc-300 flex items-center gap-1.5"><i data-lucide="folder" class="w-4 h-4 text-emerald-500"></i>Folders</h2>
+                <span id="browse-folder-count" class="font-mono text-[11px] text-zinc-400 tabular-nums">1 folder</span>
+              </div>
+              <div id="browse-folders" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+            </div>
+
+            <div id="browse-card" class="card overflow-hidden">
+              <div class="px-4 py-3 border-b border-line flex items-center justify-between gap-2">
+                <div class="min-w-0 flex items-center gap-2.5">
+                  <button type="button" onclick="openCoverEditor({ kind: 'folder', folder: loadedFolder || '/', title: loadedFolder === '/' ? 'Root Folder' : loadedFolder.replace(/^\//, '') })" title="Tap to change folder cover" aria-label="Change folder cover" class="w-10 h-10 rounded-lg bg-elevated border border-line relative overflow-hidden shrink-0 group cursor-pointer">
+                    <img id="browse-cover-img" alt="Folder cover" referrerpolicy="no-referrer" class="w-full h-full object-cover cover-img-transition">
+                    <div id="browse-cover-fb" class="hidden w-full h-full flex items-center justify-center bg-gradient-to-br from-zinc-800 to-zinc-950 text-emerald-400">
+                      <i data-lucide="disc-3" class="w-4 h-4"></i>
+                    </div>
+                  </button>
+                  <div class="min-w-0 flex items-center gap-1.5">
+                    <h2 class="text-sm font-bold text-white truncate">Tracks</h2>
+                    <span id="browse-active-folder" class="font-mono text-xs text-emerald-400 truncate">/</span>
+                  </div>
+                </div>
+                <span id="browse-track-count" class="font-mono text-xs text-zinc-400 tabular-nums shrink-0">0 tracks</span>
+              </div>
+              <div id="browse-list" class="divide-y divide-line"></div>
+            </div>
+            <div id="browse-empty-wrap" class="hidden"></div>
+          </div>
+
+          <div id="tracks-playlists-view" class="hidden space-y-3.5">
+            <div id="browse-playlists" class="space-y-3"></div>
+          </div>
+        </div>
+
+        <!-- Mode 2: Audio Books (On-Player Folders + Home Server URLs) -->
+        <div id="lib-books-view" class="hidden space-y-3.5">
+          <div class="flex items-center justify-between gap-2 px-0.5">
+            <div>
+              <h2 class="text-sm font-bold text-white">Audio Books</h2>
+              <p id="books-count-label" class="text-xs text-zinc-400 mt-0.5">Resume stories from your player or home server</p>
+            </div>
+            <button type="button" onclick="openBookModal()" class="btn btn-p btn-sm min-h-[40px] px-3 shrink-0">
+              <i data-lucide="plus" class="w-4 h-4"></i><span>Add Book</span>
+            </button>
+          </div>
+          <div id="books-fw-note" class="hidden card px-3.5 py-2.5 text-xs text-zinc-300 leading-relaxed flex items-start gap-2.5">
+            <i data-lucide="info" class="w-4 h-4 text-amber-400 shrink-0 mt-0.5"></i>
+            <span>Update your player software to save audio books and stream remote chapters directly on the player.</span>
+          </div>
+          <div id="books-list" class="space-y-3"></div>
+        </div>
+
+        <!-- Mode 3: Radio & Podcasts -->
+        <div id="lib-radio-view" class="hidden space-y-3.5">
+          <div class="flex items-center gap-2">
+            <div class="flex-1 grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface border border-line" role="tablist" aria-label="Internet feed type">
+              <button type="button" role="tab" data-rv="stations" onclick="setRadioView('stations')" class="rv-tab min-h-[38px] rounded-lg text-xs font-semibold">Stations</button>
+              <button type="button" role="tab" data-rv="podcasts" onclick="setRadioView('podcasts')" class="rv-tab min-h-[38px] rounded-lg text-xs font-semibold">Podcasts</button>
+            </div>
+            <button type="button" id="radio-add-btn" onclick="openRadioAddAction()" class="btn btn-p btn-sm min-h-[44px] px-3 shrink-0">
+              <i data-lucide="plus" class="w-4 h-4"></i><span id="radio-add-label">Station</span>
+            </button>
+          </div>
+
+          <div id="radio-fw-note" class="hidden card px-3.5 py-2.5 text-xs text-zinc-300 leading-relaxed flex items-start gap-2.5">
+            <i data-lucide="info" class="w-4 h-4 text-amber-400 shrink-0 mt-0.5"></i>
+            <span>Update your player software to save stations and podcasts on the player.</span>
+          </div>
+
+          <!-- Stations Sub-View -->
+          <div id="radio-stations-view" class="space-y-3.5">
+            <div id="stations-card" class="card overflow-hidden">
+              <div class="px-4 py-3 border-b border-line flex items-center justify-between gap-2">
+                <h2 class="text-sm font-bold text-white">Saved Stations</h2>
+                <span id="stations-count" class="font-mono text-xs text-zinc-400 tabular-nums">0 stations</span>
+              </div>
+              <div id="stations-list" class="divide-y divide-line"></div>
+            </div>
+            <div id="stations-empty-wrap" class="hidden"></div>
+
+            <div class="card overflow-hidden">
+              <button type="button" onclick="toggleStarterStations()" class="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-elevated/50 transition-colors">
+                <div>
+                  <div class="text-xs font-bold text-zinc-200">Quick-Add Starter Stations</div>
+                  <div class="text-[11px] text-zinc-400 mt-0.5">Ready-to-play internet radio streams</div>
+                </div>
+                <i id="starter-stations-chev" data-lucide="chevron-down" class="w-4 h-4 text-zinc-400 shrink-0"></i>
+              </button>
+              <div id="starter-stations-list" class="hidden border-t border-line divide-y divide-line"></div>
+            </div>
+          </div>
+
+          <!-- Podcasts Sub-View -->
+          <div id="radio-podcasts-view" class="hidden space-y-3">
+            <div id="podcasts-list" class="space-y-3"></div>
+
+            <div class="card overflow-hidden">
+              <button type="button" onclick="toggleStarterPodcasts()" class="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-elevated/50 transition-colors">
+                <div>
+                  <div class="text-xs font-bold text-zinc-200">Quick-Add Starter Podcasts</div>
+                  <div class="text-[11px] text-zinc-400 mt-0.5">Ready-to-subscribe podcasts (RNZ Storytime, News, and more)</div>
+                </div>
+                <i id="starter-podcasts-chev" data-lucide="chevron-down" class="w-4 h-4 text-zinc-400 shrink-0"></i>
+              </button>
+              <div id="starter-podcasts-list" class="hidden border-t border-line divide-y divide-line"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: SCHEDULE (Daily Schedule Events: Play, Fade, Stop, Quiet) -->
+      <section id="tab-schedule" class="tab-panel space-y-3.5">
+        <!-- VIEW 1: Schedule List View (Default) -->
+        <div id="sched-list-view" class="space-y-3.5">
+          <div class="card overflow-hidden">
+            <div class="px-4 py-3 border-b border-line flex items-center justify-between gap-2">
+              <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                <i data-lucide="calendar-clock" class="w-4 h-4 text-emerald-500"></i>Daily Schedule
+              </h2>
+              <div class="flex items-center gap-2">
+                <span id="alarm-count-label" class="font-mono text-xs text-zinc-400 tabular-nums">0 events</span>
+              </div>
+            </div>
+            <div id="alarm-list" class="divide-y divide-line"></div>
+          </div>
+
+          <button type="button" onclick="openAddSchedule()" class="btn w-full min-h-[46px] text-xs font-semibold border border-line bg-surface hover:bg-line/40 text-white flex items-center justify-center gap-2 rounded-xl transition-colors">
+            <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-400"></i><span>Add Schedule Event</span>
+          </button>
+        </div>
+
+        <!-- VIEW 2: Schedule Form View (Full-Page Create/Edit View, hidden by default) -->
+        <div id="sched-form-view" class="hidden space-y-3.5">
+          <div class="flex items-center justify-between gap-2.5 pb-1">
+            <button type="button" onclick="closeSchedForm()" class="btn btn-sm min-h-[38px] px-2.5 shrink-0" aria-label="Back to schedule list">
+              <i data-lucide="chevron-left" class="w-4 h-4 text-emerald-400"></i><span>Schedule List</span>
+            </button>
+            <h2 id="sched-form-title" class="text-base font-bold text-white truncate min-w-0">Add Schedule Event</h2>
+            <button type="button" onclick="closeSchedForm()" class="btn btn-sm min-h-[34px] text-zinc-400 hover:text-white">Cancel</button>
+          </div>
+
+          <div id="sched-form-card" class="card p-4 space-y-3.5">
+            <div class="grid grid-cols-4 gap-1 p-1 rounded-xl bg-canvas border border-line" role="tablist" aria-label="Schedule action">
+              <button type="button" role="tab" data-st="play" onclick="setSchedType('play')" class="st-btn min-h-[38px] rounded-lg text-xs font-semibold">Play</button>
+              <button type="button" role="tab" data-st="fade" onclick="setSchedType('fade')" class="st-btn min-h-[38px] rounded-lg text-xs font-semibold">Fade Vol</button>
+              <button type="button" role="tab" data-st="stop" onclick="setSchedType('stop')" class="st-btn min-h-[38px] rounded-lg text-xs font-semibold">Stop</button>
+              <button type="button" role="tab" data-st="quiet" onclick="setSchedType('quiet')" class="st-btn min-h-[38px] rounded-lg text-xs font-semibold">Quiet</button>
+            </div>
+
+            <!-- Standard 1-Time Picker (Play, Fade, Stop) -->
+            <div id="al-standard-time-wrap" class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="al-time" class="block text-xs text-zinc-400 mb-1.5">Time (24h)</label>
+                <input type="time" id="al-time" value="07:00" class="inp font-mono">
+              </div>
+              <div id="al-fade-wrap" class="hidden">
+                <label for="al-fade-min" class="block text-xs text-zinc-400 mb-1.5">Fade Over (minutes)</label>
+                <input type="number" id="al-fade-min" value="10" min="1" max="120" class="inp font-mono tabular-nums">
+              </div>
+              <div id="al-folder-wrap" class="space-y-2">
+                <div>
+                  <label for="al-src-type" class="block text-xs text-zinc-400 mb-1.5">Play Source</label>
+                  <select id="al-src-type" onchange="onSchedSrcTypeChange()" class="inp">
+                    <option value="folder">Music Folder</option>
+                    <option value="audiobook">Audio Book</option>
+                    <option value="radio">Radio Station</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Quiet Dual-Time Picker (Start -> End) -->
+            <div id="al-quiet-wrap" class="hidden space-y-2.5">
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label for="al-quiet-start" class="block text-xs text-zinc-400 mb-1.5">Quiet From (24h)</label>
+                  <input type="time" id="al-quiet-start" value="22:00" class="inp font-mono">
+                </div>
+                <div>
+                  <label for="al-quiet-end" class="block text-xs text-zinc-400 mb-1.5">Until (24h)</label>
+                  <input type="time" id="al-quiet-end" value="07:00" class="inp font-mono">
+                </div>
+              </div>
+              <p id="al-quiet-note" class="text-xs text-indigo-300 bg-indigo-950/40 border border-indigo-500/30 rounded-xl p-2.5 leading-relaxed">
+                audio stops and scheduled play is disabled during this window
+              </p>
+            </div>
+
+            <!-- Audio Targets & Volume (Play only / Fade) -->
+            <div id="al-target-wrap">
+              <div id="al-target-folder">
+                <label for="al-folder" class="block text-xs text-zinc-400 mb-1.5">Folder to Play</label>
+                <select id="al-folder" class="inp"></select>
+              </div>
+              <div id="al-target-book" class="hidden">
+                <label for="al-book" class="block text-xs text-zinc-400 mb-1.5">Audio Book to Resume</label>
+                <select id="al-book" class="inp"></select>
+              </div>
+              <div id="al-target-station" class="hidden">
+                <label for="al-station" class="block text-xs text-zinc-400 mb-1.5">Radio Station to Tune</label>
+                <select id="al-station" class="inp"></select>
+              </div>
+            </div>
+
+            <div id="al-vol-wrap" class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label for="al-vol" class="text-xs text-zinc-400">Target Volume</label>
+                <span class="font-mono text-xs font-bold text-white tabular-nums"><span id="al-vol-val">80</span>%</span>
+              </div>
+              <input type="range" id="al-vol" min="0" max="100" step="10" value="80" oninput="syncVolReadout('al-vol','al-vol-val')" class="w-full h-9 block" aria-label="Target volume percentage in steps of 10">
+              <div class="vol-ticks flex justify-between px-1 text-[9px] font-mono text-zinc-500 tabular-nums select-none" aria-hidden="true"></div>
+            </div>
+
+            <div id="al-days-wrap">
+              <span id="al-days-label" class="block text-xs text-zinc-400 mb-1.5">Active Days</span>
+              <div class="day-picker-mount grid grid-cols-7 gap-1.5" id="day-picker"></div>
+            </div>
+
+            <div class="pt-1 space-y-2">
+              <button type="button" id="sched-submit-btn" onclick="addScheduleEvent()" class="btn btn-p w-full min-h-[46px] text-sm font-semibold">
+                <i data-lucide="check" class="w-4 h-4"></i><span id="sched-submit-label">Add to Schedule</span>
+              </button>
+              <button type="button" onclick="closeSchedForm()" class="btn w-full min-h-[40px] text-xs text-zinc-400 hover:text-white">
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: SETTINGS (Mobile Menu Hub + Modular Sub-Pages) -->
+      <section id="tab-settings" class="tab-panel space-y-3.5">
+        <div class="flex items-center justify-between gap-2 hidden" id="pin-lock-bar">
+          <span class="text-xs text-zinc-400 flex items-center gap-1.5"><i data-lucide="unlock" class="w-3.5 h-3.5 text-emerald-400"></i>Settings unlocked for this session</span>
+          <button type="button" onclick="lockPinSession()" class="btn btn-sm min-h-[34px]"><i data-lucide="lock" class="w-3.5 h-3.5 text-amber-400"></i>Lock</button>
+        </div>
+
+        <!-- Settings Menu Hub (rendered via renderSettingsMenu) -->
+        <div id="settings-menu" class="space-y-4"></div>
+
+        <!-- Sticky Sub-Page Back Header (visible when inside any single-feature Settings page) -->
+        <div id="settings-sub-bar" class="hidden flex items-center justify-between gap-2.5 pb-1">
+          <button type="button" onclick="closeSettingsSub()" class="btn btn-sm min-h-[40px] px-2.5 shrink-0" aria-label="Back to Settings">
+            <i data-lucide="chevron-left" class="w-4 h-4 text-emerald-400"></i><span id="settings-back-lbl">Settings</span>
+          </button>
+          <h2 id="settings-sub-title" class="text-base font-bold text-white truncate min-w-0 text-right">Settings</h2>
+        </div>
+
+        <!-- Standard Settings Sub-Pages (mounted declaratively by app.js) -->
+        <div id="settings-subpages-root" class="contents"></div>
+
+        <!-- Lazy-Loaded Settings Sub-Pages (mounted on first open by gamepad.js & display-preview.js) -->
+        <div id="sub-gamepad" class="sub-panel space-y-3.5"></div>
+        <div id="sub-display" class="sub-panel space-y-3.5"></div>
+        <div id="sub-display-preview" class="sub-panel space-y-3.5"></div>
+        <div id="sub-display-touch" class="sub-panel space-y-3.5"></div>
+        <div id="sub-display-visuals" class="sub-panel space-y-3.5"></div>
+        <div id="sub-display-hardware" class="sub-panel space-y-3.5"></div>
+      </section>
+
+      <!-- Full-Screen Secondary Sub-Pages (mounted declaratively by app.js) -->
+      <div id="subpages-root" class="contents"></div>
+    </main>
+
+    <!-- Persistent Local Phone Audio Mini-Player (Independent of Bluetooth Broadcast) -->
+    <section id="local-player" aria-label="Local phone audio player" class="hidden w-full shrink-0 bg-surface/95 backdrop-blur-md border-t border-sky-500/40 px-3 py-2 space-y-1.5">
+      <div class="flex items-center gap-2 min-w-0">
+        <div id="lp-cover-box" onclick="openCurrentPodcastEpModal()" class="w-9 h-9 rounded-lg bg-elevated border border-line relative overflow-hidden shrink-0 cursor-pointer" title="Tap for details">
+          <img id="lp-cover-img" alt="Now playing cover" referrerpolicy="no-referrer" class="hidden w-full h-full object-cover cover-img-transition">
+          <div id="lp-cover-fb" class="w-full h-full flex items-center justify-center bg-gradient-to-br from-zinc-800 to-zinc-950 text-sky-400">
+            <i data-lucide="headphones" class="w-4 h-4"></i>
+          </div>
+        </div>
+        <div class="flex-1 min-w-0 cursor-pointer" onclick="openCurrentPodcastEpModal()" title="Tap for details">
+          <div class="flex items-center gap-1.5 text-[11px] font-semibold text-sky-400">
+            <span id="lp-state" class="shrink-0 whitespace-nowrap">This Phone</span>
+            <span class="text-zinc-600 shrink-0" aria-hidden="true">&middot;</span>
+            <span id="lp-folder" class="font-mono text-zinc-400 truncate">/</span>
+          </div>
+          <div id="lp-title" class="text-xs font-bold text-white truncate mt-0.5">--</div>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" id="lp-speed" onclick="cycleLocalSpeed()" class="hidden btn h-9 min-h-[36px] px-2 rounded-lg font-mono text-[11px] text-sky-400" title="Playback speed" aria-label="Playback speed">1x</button>
+          <button type="button" id="lp-ep-prev" onclick="localPrevEpisode()" class="hidden btn w-9 h-9 min-h-[36px] p-0 rounded-lg text-sky-400 hover:text-white" aria-label="Previous episode" title="Previous episode"><i data-lucide="skip-back" class="w-3.5 h-3.5"></i></button>
+          <button type="button" id="lp-prev" onclick="localPrevOrBack()" class="btn w-9 h-9 min-h-[36px] p-0 rounded-lg" aria-label="Previous or back 15 seconds" title="Previous"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i></button>
+          <button type="button" id="lp-play" onclick="localTogglePlay()" class="btn w-9 h-9 min-h-[36px] p-0 rounded-lg bg-sky-500 hover:bg-sky-400 border-transparent text-zinc-950" aria-label="Play or pause on this phone" title="Play/Pause on this phone"><i data-lucide="pause" class="w-4 h-4"></i></button>
+          <button type="button" id="lp-next" onclick="localNextOrFwd()" class="btn w-9 h-9 min-h-[36px] p-0 rounded-lg" aria-label="Next or forward 30 seconds" title="Next"><i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i></button>
+          <button type="button" id="lp-ep-next" onclick="localNextEpisode()" class="hidden btn w-9 h-9 min-h-[36px] p-0 rounded-lg text-sky-400 hover:text-white" aria-label="Next episode" title="Next episode"><i data-lucide="skip-forward" class="w-3.5 h-3.5"></i></button>
+          <button type="button" id="lp-info" onclick="openCurrentPodcastEpModal()" class="hidden btn w-9 h-9 min-h-[36px] p-0 rounded-lg text-sky-400 hover:text-white" aria-label="Episode details & description" title="Episode details"><i data-lucide="info" class="w-3.5 h-3.5"></i></button>
+          <button type="button" id="lp-vol-btn" onclick="toggleLocalVolBar()" class="btn w-9 h-9 min-h-[36px] p-0 rounded-lg" aria-label="Phone playback volume" title="Phone volume"><i data-lucide="volume-2" class="w-3.5 h-3.5 text-sky-400"></i></button>
+          <button type="button" onclick="closeLocalPlayer()" class="btn w-9 h-9 min-h-[36px] p-0 rounded-lg text-zinc-400 hover:text-white" aria-label="Stop and close local player" title="Close local player"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+        </div>
+      </div>
+      <div id="lp-seek-row" class="flex items-center gap-2">
+        <span id="lp-cur" class="font-mono text-[10px] text-zinc-400 tabular-nums shrink-0 w-10">00:00</span>
+        <input type="range" id="lp-seek" min="0" max="1000" value="0" class="range-sky flex-1 min-w-0 h-6" aria-label="Local track position">
+        <span id="lp-dur" class="font-mono text-[10px] text-zinc-400 tabular-nums shrink-0 w-10 text-right">--:--</span>
+      </div>
+      <div id="lp-live-row" class="hidden flex items-center justify-between text-[11px] text-zinc-400 px-0.5">
+        <span class="text-sky-400 font-semibold">Live stream</span>
+        <span>Playing on this phone</span>
+      </div>
+      <div id="lp-vol-row" class="hidden flex items-center gap-2 pt-1 border-t border-line/70">
+        <button type="button" id="lp-mute-btn" onclick="toggleLocalMute()" class="btn btn-sm min-h-[32px] px-2 text-sky-400 shrink-0" aria-label="Mute phone audio">Mute</button>
+        <input type="range" id="lp-vol" min="0" max="100" step="5" value="100" class="range-sky flex-1 min-w-0 h-6" aria-label="Local phone volume">
+        <span id="lp-vol-val" class="font-mono text-[10px] text-sky-400 tabular-nums shrink-0 w-8 text-right">100%</span>
+      </div>
+      <audio id="local-audio" preload="metadata" crossorigin="anonymous" class="hidden"></audio>
+    </section>
+
+    <!-- Persistent Bottom 4-Tab Navigation Bar -->
+    <nav class="w-full shrink-0 bg-surface/95 backdrop-blur-md border-t border-line pb-safe" aria-label="Bottom navigation">
+      <div class="grid grid-cols-4 w-full h-[58px]">
+        <button type="button" data-nav="play" onclick="switchTab('play')" class="nav-mob flex flex-col items-center justify-center gap-1 text-[11px] font-semibold border-t-2 border-transparent"><i data-lucide="play-circle" class="w-5 h-5"></i><span>Play</span></button>
+        <button type="button" data-nav="tracks" onclick="switchTab('tracks')" class="nav-mob flex flex-col items-center justify-center gap-1 text-[11px] font-semibold border-t-2 border-transparent"><i data-lucide="library" class="w-5 h-5"></i><span>Library</span></button>
+        <button type="button" data-nav="schedule" onclick="switchTab('schedule')" class="nav-mob flex flex-col items-center justify-center gap-1 text-[11px] font-semibold border-t-2 border-transparent"><i data-lucide="calendar-clock" class="w-5 h-5"></i><span>Schedule</span></button>
+        <button type="button" data-nav="settings" onclick="switchTab('settings')" class="nav-mob flex flex-col items-center justify-center gap-1 text-[11px] font-semibold border-t-2 border-transparent"><i data-lucide="settings" class="w-5 h-5"></i><span>Settings</span></button>
+      </div>
+    </nav>
+
+    <!-- Non-Blocking Status Toast -->
+    <div id="toast" role="status" aria-live="polite" class="hidden absolute z-50 left-1/2 -translate-x-1/2 bottom-[70px] w-[calc(100%-28px)] px-3.5 py-2.5 rounded-xl bg-elevated border border-line text-xs font-medium text-white shadow-xl text-center"></div>
+  </div>
+</body>
+</html>

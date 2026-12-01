@@ -1,0 +1,16 @@
+{
+  "stations": [
+    {
+      "id": "st_example_1",
+      "name": "Example Internet Radio",
+      "url": "http://example.com/stream.mp3"
+    }
+  ],
+  "podcasts": [
+    {
+      "id": "pod_example_1",
+      "name": "Example Podcast Feed",
+      "feed_url": "https://example.com/podcast/rss.xml"
+    }
+  ]
+}
