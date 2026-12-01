@@ -43,7 +43,7 @@ void applyBtCoexState() {
 #endif
 }
 
-// --- Native Bluedroid A2DP Data Callback (Core 0 BT task ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â MUST NEVER BLOCK OR LOCK MUTEX) ---
+// --- Native Bluedroid A2DP Data Callback (Core 0 BT task â€â€ MUST NEVER BLOCK OR LOCK MUTEX) ---
 int32_t a2dpDataCallback(uint8_t* data, int32_t len) {
   if (len < 0) {
     pcmRingClear();

@@ -366,7 +366,7 @@ void audioTask(void* pvParameters) {
 
     if (xSemaphoreTake(audioMutex, pdMS_TO_TICKS(10)) == pdTRUE) {
       if (isPlaying && !isAudioSinkReady()) {
-        Serial.println("[AUDIO] Audio sink unavailable ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â playback paused");
+        Serial.println("[AUDIO] Audio sink unavailable â€â€ playback paused");
         closeAudioOnCore0Locked(true);
         isPlaying = false;
         isAlarming = false;

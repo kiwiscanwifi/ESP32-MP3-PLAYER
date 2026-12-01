@@ -410,7 +410,7 @@ inline void renderDisplayFrame() {
     gfx.setTextSize(1);
     gfx.setTextColor(th.textMuted, th.bg);
     gfx.setCursor(24, 134);
-    String sub = String("Paused ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· ") + trackSnap;
+    String sub = String("Paused - ") + trackSnap;
     if (sub.length() > 44) sub = sub.substring(0, 41) + "...";
     gfx.print(sub);
     if (displaySpriteOk) displaySprite.pushSprite(0, 0);

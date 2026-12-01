@@ -62,7 +62,7 @@ A multi-board, dual-core ESP32 **MP3, Internet Radio & Podcast Player** with a s
 
 ## 4. Toolchain & Build Options
 
-> **Note:** `mp3player_pio` is **not** a duplicate codebase Ã¢â‚¬â€ it is a thin **PlatformIO + ESP-IDF hybrid wrapper** whose `src/main.cpp` directly compiles the exact same `mp3player/` source files.
+> **Note:** `mp3player_pio` is **not** a duplicate codebase â€â€ it is a thin **PlatformIO + ESP-IDF hybrid wrapper** whose `src/main.cpp` directly compiles the exact same `mp3player/` source files.
 
 ### PlatformIO Hybrid vs Arduino IDE / CLI
 
@@ -82,7 +82,7 @@ A multi-board, dual-core ESP32 **MP3, Internet Radio & Podcast Player** with a s
   - Install **PlatformIO Core / VS Code Extension** and ensure `git` is in `PATH` (required by `pioarduino`).
   - Libraries (`M5Unified`, `ArduinoJson`, `arduino-libhelix`) are automatically fetched via `lib_deps` in `mp3player_pio/platformio.ini`.
 
-### Option A: PlatformIO Hybrid Build (Recommended for Core2 AWS Ã¢â‚¬â€ Full 8 MB PSRAM)
+### Option A: PlatformIO Hybrid Build (Recommended for Core2 AWS â€â€ Full 8 MB PSRAM)
 Uses `mp3player_pio/platformio.ini` and `mp3player_pio/sdkconfig.defaults` (`CONFIG_ESP_WIFI_IRAM_OPT=n`, `CONFIG_LWIP_IRAM_OPTIMIZATION=n`) to move Wi-Fi/LWIP out of IRAM and unlock all **8 MB Quad PSRAM**:
 ```powershell
 cd mp3player_pio
@@ -93,12 +93,12 @@ pio run -t uploadfs
 
 ### Option B: Arduino CLI / Arduino IDE 2.x
 
-- **Arduino CLI Ã¢â‚¬â€ M5Stack Core2 AWS** (`PSRAM=disabled` to stay within the stock core's 128 KB IRAM limit):
+- **Arduino CLI â€â€ M5Stack Core2 AWS** (`PSRAM=disabled` to stay within the stock core's 128 KB IRAM limit):
   ```powershell
   arduino-cli compile --fqbn esp32:esp32:m5stack_core2:FlashSize=16M,PSRAM=disabled,PartitionScheme=custom ./mp3player
   arduino-cli upload -p COMx --fqbn esp32:esp32:m5stack_core2:FlashSize=16M,PSRAM=disabled,PartitionScheme=custom ./mp3player
   ```
-- **Arduino CLI Ã¢â‚¬â€ M5Stack CoreS3**:
+- **Arduino CLI â€â€ M5Stack CoreS3**:
   ```powershell
   arduino-cli compile --fqbn esp32:esp32:m5stack_cores3 ./mp3player
   arduino-cli upload -p COMx --fqbn esp32:esp32:m5stack_cores3 ./mp3player
@@ -109,7 +109,7 @@ pio run -t uploadfs
   - **PSRAM**: `Disabled`
   - **Partition Scheme**: `Custom` (uses `mp3player/partitions.csv`)
 
-### Partition Table (`partitions.csv` Ã¢â‚¬â€ 16 MB Dual-OTA)
+### Partition Table (`partitions.csv` â€â€ 16 MB Dual-OTA)
 - `nvs` (`20 KB`), `otadata` (`8 KB`)
 - `app0` (`3 MB`), `app1` (`3 MB`)
 - `spiffs` / LittleFS (`~9.94 MB`)
@@ -160,32 +160,32 @@ pio run -t uploadfs
 
 ```text
 MP3Player/
-Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ README.md                    # This file
-Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ .gitignore                   # Excludes config.json, runtime data, MP3s & build outputs
-Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ mp3player/
-Ã¢â€â€š   Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ mp3player.ino      # Arduino setup() / loop() entry point
-Ã¢â€â€š   Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ boards/                  # Board profiles (board_core2_aws.h, board_cores3.h, board_atom_lite.h)
-Ã¢â€â€š   Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ board_config.h           # Board auto-selection, thresholds, RGB presets
-Ã¢â€â€š   Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ board_caps.h             # /capabilities & /identity hardware manifest
-Ã¢â€â€š   Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ app_paths.h              # LittleFS paths & upload filename security
-Ã¢â€â€š   Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ app_models.h             # Alarms, schedules, playlists, BT, gamepad structs
-Ã¢â€â€š   Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ app_config.h             # AppConfig & atomic LittleFS ConfigManager
-Ã¢â€â€š   Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ app_state.h              # Global runtime state, mutexes, SPSC PCM ring
-Ã¢â€â€š   Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ web_server.h             # PlayerWebServer (WebServer + raw TCP MSG_PEEK)
-Ã¢â€â€š   Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ scoped_lock.h / watchdog.h / i18n.{h,cpp} / json_buf_writer.{h,cpp}
-Ã¢â€â€š   Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ display_ui.h / status_leds.h / hw_button.h / i2s_audio.h / es8388_codec.h
-Ã¢â€â€š   Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ eth_w5500.h / ci1302_asr.h / ble_gamepad.h / wifi_network.h
-Ã¢â€â€š   Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ audio_pipeline.h / audio_task.h / bt_a2dp_manager.h / media_library.h / scheduler_alarms.h
-Ã¢â€â€š   Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ diag_logger.h / serial_cli.h / psram_stream_buf.h / setup_portal.h
-Ã¢â€â€š   Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ web_helpers.h / web_streaming.h / web_upload_ota.h / web_modules_api.h / web_api.h
-Ã¢â€â€š   Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ partitions.csv           # 16 MB Dual-OTA + ~9.94 MB LittleFS partition table
-Ã¢â€â€š   Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ data/                    # LittleFS root ("/" on ESP32): public/ (Web Root), config/ (Private DBs), library/ (MP3s), lang/, logs/
-Ã¢â€â€š   Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ MP3_API.md               # Complete hardware, config, and HTTP REST API specification
-Ã¢â€â€š   Ã¢â€â€Ã¢â€â‚¬Ã¢â€â‚¬ GUI_DEV_CHANGES.md       # Web GUI integration guide (/themes, /capabilities, X-Admin-Pin)
-Ã¢â€â€Ã¢â€â‚¬Ã¢â€â‚¬ mp3player_pio/         # PlatformIO hybrid build (Arduino + ESP-IDF, 8 MB PSRAM)
-    Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ platformio.ini
-    Ã¢â€Å“Ã¢â€â‚¬Ã¢â€â‚¬ sdkconfig.defaults
-    Ã¢â€â€Ã¢â€â‚¬Ã¢â€â‚¬ src/
+├── README.md                    # This file
+├── .gitignore                   # Excludes config.json, runtime data, MP3s & build outputs
+├── mp3player/
+│   ├── mp3player.ino            # Arduino setup() / loop() entry point
+│   ├── boards/                  # Board profiles (board_core2_aws.h, board_cores3.h, board_atom_lite.h)
+│   ├── board_config.h           # Board auto-selection, thresholds, RGB presets
+│   ├── board_caps.h             # /capabilities & /identity hardware manifest
+│   ├── app_paths.h              # LittleFS paths & upload filename security
+│   ├── app_models.h             # Alarms, schedules, playlists, BT, gamepad structs
+│   ├── app_config.h             # AppConfig & atomic LittleFS ConfigManager
+│   ├── app_state.h              # Global runtime state, mutexes, SPSC PCM ring
+│   ├── web_server.h             # PlayerWebServer (WebServer + raw TCP MSG_PEEK)
+│   ├── scoped_lock.h / watchdog.h / i18n.{h,cpp} / json_buf_writer.{h,cpp}
+│   ├── display_ui.h / status_leds.h / hw_button.h / i2s_audio.h / es8388_codec.h
+│   ├── eth_w5500.h / ci1302_asr.h / ble_gamepad.h / wifi_network.h
+│   ├── audio_pipeline.h / audio_task.h / bt_a2dp_manager.h / media_library.h / scheduler_alarms.h
+│   ├── diag_logger.h / serial_cli.h / psram_stream_buf.h / setup_portal.h
+│   ├── web_helpers.h / web_streaming.h / web_upload_ota.h / web_modules_api.h / web_api.h
+│   ├── partitions.csv           # 16 MB Dual-OTA + ~9.94 MB LittleFS partition table
+│   ├── data/                    # LittleFS root ("/" on ESP32): public/ (Web Root), config/ (Private DBs), library/ (MP3s), lang/, logs/
+│   ├── MP3_API.md               # Complete hardware, config, and HTTP REST API specification
+│   └── GUI_DEV_CHANGES.md       # Web GUI integration guide (/themes, /capabilities, X-Admin-Pin)
+└── mp3player_pio/               # PlatformIO hybrid build (Arduino + ESP-IDF, 8 MB PSRAM)
+    ├── platformio.ini
+    ├── sdkconfig.defaults
+    └── src/
 ```
 
 ---

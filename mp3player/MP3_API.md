@@ -14,7 +14,7 @@ This reference documents the complete hardware architecture, build configuration
 | **Arduino FQBN** | `esp32:esp32:m5stack_core2:FlashSize=16M,PSRAM=disabled,PartitionScheme=custom` |
 | **ESP32 Core / SDK** | Arduino-ESP32 `3.3.2` (ESP-IDF `5.5`) |
 | **Flash / Partitions** | 16 MB QIO/DIO (`partitions.csv` Dual-OTA: `app0` 3 MB + `app1` 3 MB + `spiffs`/LittleFS ~9.94 MB) |
-| **Compiled Footprint** | **Sketch**: `2,342,531 B` (`13%` of 16 MB) Â· **Global DRAM**: `87,716 B` (`1%`) |
+| **Compiled Footprint** | **Sketch**: `2,342,531 B` (`13%` of 16 MB) · **Global DRAM**: `87,716 B` (`1%`) |
 | **IRAM Budget Rule** | `PSRAM=disabled` + zero-IRAM SK6812 bit-bang (`M5UNIFIED_RMT_VERSION 0`) keep Wi-Fi + W5500 + Classic BT + BLE + I2S + M5Unified inside 128 KB IRAM |
 | **Audio Storage** | Internal LittleFS (`/littlefs`, `maxOpenFiles = 6`) + optional MicroSD (`SD`, SPI `CS=4`) |
 | **Audio Decoder** | `arduino-libhelix` fixed-point MP3 decoder (`RTC_FAST` state + `3,584 B` `RTC_SLOW` read-ahead) |
@@ -272,7 +272,7 @@ Returns the active firmware language and available language packs discovered und
 | `storage` | array | â€” | `?all` only | Storage entries for `littlefs` and `sd` (`mounted`, `used_bytes`, `total_bytes`, `free_bytes`, `card_type`) |
 | `pcm_sent`, `pcm_underruns`, `bt_cb_max_gap_ms`, `ring_min_avail`, `pcm_ring_size` | uint32 | â€” | `?all` only | Audio pipeline & SPSC ring buffer telemetry |
 | `psram_total`, `psram_free`, `stream_buf_size`, `stream_buf_avail` | uint32 | â€” | `?all` only | Total/free 8 MB PSRAM and 512 KB PSRAM stream pre-buffer capacity/fill bytes |
-| `http_reqs`, `http_tx_bytes`, `cpu_temp_c`, `uptime_sec`, `freeHeap`, `maxAlloc`, `audioStackMin` | uint32/float | â€” | `?all` only | HTTP counters, SoC temp (Â°C), uptime, heap, Core 0 stack watermark |
+| `http_reqs`, `http_tx_bytes`, `cpu_temp_c`, `uptime_sec`, `freeHeap`, `maxAlloc`, `audioStackMin` | uint32/float | — | `?all` only | HTTP counters, SoC temp (°C), uptime, heap, Core 0 stack watermark |
 
 ---
 
