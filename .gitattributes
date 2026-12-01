@@ -1,0 +1,36 @@
+# Normalize line endings across Windows/macOS/Linux to protect git blame & diffs
+* text=auto eol=lf
+
+# Arduino / C / C++ firmware sources (C++ diff hunk headers + Linguist highlighting)
+*.ino text eol=lf diff=cpp linguist-language=C++
+*.h   text eol=lf diff=cpp
+*.hpp text eol=lf diff=cpp
+*.cpp text eol=lf diff=cpp
+*.c   text eol=lf diff=c
+
+# Web UI, configuration, and documentation
+*.html     text eol=lf
+*.css      text eol=lf
+*.js       text eol=lf
+*.json     text eol=lf
+*.md       text eol=lf
+*.ini      text eol=lf
+*.csv      text eol=lf
+*.defaults text eol=lf
+
+# Windows scripts
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Vendored third-party frontend bundles (collapse in PR diffs & exclude from language stats)
+mp3player/data/public/cdn/** linguist-vendored
+
+# Binary assets
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.ico   binary
+*.mp3   binary
+*.bin   binary
+*.woff2 binary

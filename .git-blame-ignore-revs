@@ -1,0 +1,10 @@
+# GitHub Blame & `git blame` ignore list for pure formatting/whitespace commits.
+# GitHub automatically uses this file in the root of the repository.
+# For local CLI use, run:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+#
+# Add full 40-character commit SHAs below (one per line) whenever a commit
+# only reformats code or normalizes whitespace/line endings:
+#
+# e.g.:
+# 0123456789abcdef0123456789abcdef01234567
