@@ -88,9 +88,9 @@ To solve the performance bottleneck, I upgraded to the **M5Stack Core2 for AWS**
   </tr>
   <tr>
     <td align="center" width="33%">
-      <a href="https://docs.m5stack.com/en/base/lan_base"><img src="docs/images/lan_base_w5500.webp" alt="M5Stack LAN Base (W5500)" width="180"></a><br>
-      <b>M5Stack LAN Base (W5500)</b><br>
-      <sub>RJ45 10/100 Ethernet Base</sub>
+      <a href="https://docs.m5stack.com/en/module/LAN%20Module%2013.2"><img src="docs/images/lan_module_13_2_w5500.webp" alt="M5Stack LAN Module 13.2 (W5500)" width="180"></a><br>
+      <b>M5Stack LAN Module 13.2 (W5500)</b><br>
+      <sub>RJ45 10/100 Ethernet Module</sub>
     </td>
     <td align="center" width="33%">
       <a href="https://docs.m5stack.com/en/module/Module_Audio"><img src="docs/images/module_audio_es8388.webp" alt="M5Stack Module Audio (ES8388)" width="180"></a><br>
