@@ -7,6 +7,8 @@
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
  * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
+ * Changelog:
+ *   - 2026-12-01 (v2.1): Renamed from core2_leds.h, added zero-IRAM SK6812 bit-bang and <10 LED safe VU bar.
  */
 #pragma once
 #include <Arduino.h>
@@ -66,6 +68,9 @@ inline void sk6812Show10(const RgbColor leds[LED_COUNT]) {
   delayMicroseconds(85); // >80 us SK6812 latch reset
 }
 
+/**
+ * @brief Status leds init.
+ */
 inline void statusLedsInit() {
   pinMode(LED_PIN, OUTPUT);
   digitalWrite(LED_PIN, LOW);
@@ -77,6 +82,10 @@ inline void statusLedsInit() {
   sk6812Show10(statusLedFrame);
 }
 
+/**
+ * @brief Status leds set solid.
+ * @param color Parameter for statusLedsSetSolid.
+ */
 inline void statusLedsSetSolid(RgbColor color) {
   if (!statusLedsInited) return;
   RgbColor target = (config.led_mode == "off") ? LED_BLACK : color;
@@ -93,12 +102,20 @@ inline void statusLedsSetSolid(RgbColor color) {
   }
 }
 
+/**
+ * @brief Vu bar color.
+ * @param levelIdx Parameter for vuBarColor.
+ * @return Result from vuBarColor.
+ */
 inline RgbColor vuBarColor(int levelIdx) {
   if (levelIdx <= 2) return LED_GREEN;
   if (levelIdx == 3) return LED_YELLOW;
   return LED_RED;
 }
 
+/**
+ * @brief Status leds process vu.
+ */
 inline void statusLedsProcessVu() {
   if (!statusLedsInited) return;
   if (config.led_mode != "vu" || !isPlaying || isMuted || ledOverrideActive) return;
@@ -135,8 +152,18 @@ inline void statusLedsProcessVu() {
   }
 }
 #else
+/**
+ * @brief Status leds init.
+ */
 inline void statusLedsInit() {}
+/**
+ * @brief Status leds set solid.
+ * @param color Parameter for statusLedsSetSolid.
+ */
 inline void statusLedsSetSolid(RgbColor color) { (void)color; }
+/**
+ * @brief Status leds process vu.
+ */
 inline void statusLedsProcessVu() {}
 #endif
 

@@ -7,6 +7,8 @@
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
  * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
+ * Changelog:
+ *   - 2026-12-01 (v2.1): Added BTN_PIN board guard and uint32_t 30 ms debounce state machine.
  */
 #pragma once
 #include <Arduino.h>
@@ -79,6 +81,12 @@ void processButton() {
   }
 }
 #else
+/**
+ * @brief Init hw button.
+ */
 inline void initHwButton() {}
+/**
+ * @brief Process button.
+ */
 inline void processButton() {}
 #endif

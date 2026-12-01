@@ -7,6 +7,9 @@
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
  * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
+ * Changelog:
+ *   - 2026-12-01 (v2.1): Added STA/AP setup, mDNS/NTP config, and /library-scoped recursive folder scanner.
+ *   - 2026-12-01 (v2.2): Moved mDNS helpers to network_common.h and scanFoldersRecursiveLocked() to media_library.h.
  */
 #pragma once
 #include <Arduino.h>
@@ -53,6 +56,9 @@ void wifiAndIpEventHandler(void* arg, esp_event_base_t eventBase, int32_t eventI
   }
 }
 
+/**
+ * @brief Ensure wifi driver init.
+ */
 void ensureWifiDriverInit() {
   if (wifiDriverInited) return;
 
@@ -93,38 +99,9 @@ void ensureWifiDriverInit() {
   wifiDriverInited = true;
 }
 
-void startMdnsIfEnabled() {
-  if (!config.mdns_enabled) {
-    mdnsStarted = false;
-    return;
-  }
-  if (mdnsStarted) {
-    mdns_free();
-    mdnsStarted = false;
-  }
-  if (mdns_init() == ESP_OK) {
-    mdns_hostname_set(config.mdns_name.c_str());
-    mdns_service_add(NULL, "_http", "_tcp", 80, NULL, 0);
-    mdns_txt_item_t mp3Txt[6] = {
-      {"product", HW_BOARD_ID},
-      {"board", HW_BOARD_ID},
-      {"fw", FW_VERSION},
-      {"gui", activeGuiVersion.c_str()},
-      {"version", activeUnifiedVersion.c_str()},
-      {"name", config.application_name.c_str()}
-    };
-    mdns_service_add(NULL, "_mp3", "_tcp", 80, mp3Txt, 6);
-    mdnsStarted = true;
-  }
-}
-
-void stopMdnsIfRunning() {
-  if (mdnsStarted) {
-    mdns_free();
-    mdnsStarted = false;
-  }
-}
-
+/**
+ * @brief Setup wi fi.
+ */
 void setupWiFi() {
   wifiEnabled = true;
   if (ethConnected && config.eth_disable_wifi) {
@@ -147,13 +124,13 @@ void setupWiFi() {
     esp_netif_dhcpc_stop(staNetif);
     esp_netif_ip_info_t ipInfo = {};
     if (esp_netif_str_to_ip4(config.static_ip.c_str(), &ipInfo.ip) != ESP_OK) {
-      esp_netif_str_to_ip4("192.168.0.68", &ipInfo.ip);
+      esp_netif_str_to_ip4(NetDefaults::WIFI_STATIC_IP, &ipInfo.ip);
     }
     if (esp_netif_str_to_ip4(config.subnet.c_str(), &ipInfo.netmask) != ESP_OK) {
-      esp_netif_str_to_ip4("255.255.255.0", &ipInfo.netmask);
+      esp_netif_str_to_ip4(NetDefaults::SUBNET, &ipInfo.netmask);
     }
     if (esp_netif_str_to_ip4(config.gateway.c_str(), &ipInfo.gw) != ESP_OK) {
-      esp_netif_str_to_ip4("192.168.0.1", &ipInfo.gw);
+      esp_netif_str_to_ip4(NetDefaults::GATEWAY, &ipInfo.gw);
     }
     esp_netif_set_ip_info(staNetif, &ipInfo);
 
@@ -209,7 +186,7 @@ void setupWiFi() {
     wifiDisconnectedSinceMs = 0;
     startMdnsIfEnabled();
     strlcpy(ntpServerBuf,
-            config.ntp_server.length() > 0 ? config.ntp_server.c_str() : "192.168.0.1",
+            config.ntp_server.length() > 0 ? config.ntp_server.c_str() : NetDefaults::NTP_SERVER,
             sizeof(ntpServerBuf));
     configTzTime(config.timezone.c_str(), ntpServerBuf);
     Serial.printf("[WIFI] Connected! IP=%s (dhcp=%d mdns=%d ntp=%s)\n",
@@ -223,8 +200,8 @@ void setupWiFi() {
       apNetif = esp_netif_create_default_wifi_ap();
     }
     wifi_config_t apCfg = {};
-    strlcpy(reinterpret_cast<char*>(apCfg.ap.ssid), "ATOM-MP3-Setup", sizeof(apCfg.ap.ssid));
-    apCfg.ap.ssid_len = static_cast<uint8_t>(strlen("ATOM-MP3-Setup"));
+    strlcpy(reinterpret_cast<char*>(apCfg.ap.ssid), NetDefaults::AP_SETUP_SSID, sizeof(apCfg.ap.ssid));
+    apCfg.ap.ssid_len = static_cast<uint8_t>(strlen(NetDefaults::AP_SETUP_SSID));
     apCfg.ap.channel = 1;
     apCfg.ap.max_connection = 4;
     apCfg.ap.authmode = WIFI_AUTH_OPEN;
@@ -233,9 +210,10 @@ void setupWiFi() {
     esp_wifi_set_config(WIFI_IF_AP, &apCfg);
     esp_wifi_start();
     esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
-    strlcpy(currentIpStr, "192.168.4.1", sizeof(currentIpStr));
+    strlcpy(currentIpStr, NetDefaults::AP_SETUP_IP, sizeof(currentIpStr));
     setLedColor(LED_ORANGE);
-    Serial.println("[WIFI] AP Setup Mode active: ATOM-MP3-Setup (192.168.4.1)");
+    Serial.printf("[WIFI] AP Setup Mode active: %s (%s)\n",
+                  NetDefaults::AP_SETUP_SSID, NetDefaults::AP_SETUP_IP);
   }
 }
 
@@ -264,34 +242,3 @@ void processWiFiRecovery() {
     esp_wifi_connect();
   }
 }
-
-// Caller must hold audioMutex
-void scanFoldersRecursiveLocked(const String& basePath, int depth) {
-  if (depth > 3) return;
-  File dir = LittleFS.open(basePath);
-  if (!dir || !dir.isDirectory()) {
-    if (dir) dir.close();
-    return;
-  }
-  File entry = dir.openNextFile();
-  while (entry) {
-    if (entry.isDirectory()) {
-      String dname = String(entry.name());
-      int sl = dname.lastIndexOf('/');
-      if (sl >= 0) dname = dname.substring(sl + 1);
-      if (dname.length() > 0 && !dname.startsWith(".")) {
-        String full = (basePath == "/") ? ("/" + dname) : (basePath + "/" + dname);
-        String libPfx = String(AppPaths::DIR_LIBRARY);
-        String logical = full.startsWith(libPfx) ? full.substring(libPfx.length()) : full;
-        if (logical.length() == 0) logical = "/";
-        folderList.push_back(logical);
-        scanFoldersRecursiveLocked(full, depth + 1);
-      }
-    }
-    entry.close();
-    entry = dir.openNextFile();
-  }
-  dir.close();
-}
-
-// Caller must hold audioMutex

@@ -1,106 +1,88 @@
 /**
  * @file i18n.cpp
  * Project: ESP32-MP3-PLAYER
- * @brief Implementation of firmware localization lookup and LittleFS language pack loading.
+ * @brief Implementation of lock-free firmware localization lookup and LittleFS language pack loading.
  *
- * Dependencies: i18n.h, app_paths.h, ArduinoJson.h, LittleFS.h.
+ * Dependencies: <atomic>, i18n.h, app_paths.h, ArduinoJson.h, LittleFS.h.
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
  * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
+ * Changelog:
+ *   - 2026-12-01 (v2.1): Extracted PROGMEM/static English string table and LittleFS language pack loader.
+ *   - 2026-12-01 (v2.2): Replaced parallel tables/String array with X-macro + double-buffered static pool, UTF-8 safe truncation, and atomic bank flip.
  */
+#include <atomic>
 #include "i18n.h"
 #include "app_paths.h"
 #include <ArduinoJson.h>
 
+static constexpr size_t kI18nPoolBytes   = 2048;
+static constexpr size_t kI18nMaxStrBytes = 64;
+
 static const char* const kEnStrings[STR_COUNT] = {
-  "PLAY",
-  "PAUSE",
-  "BROWSE",
-  "ALARM!",
-  "Folder Empty",
-  "Folders (Tap to Open):",
-  "Clock Unsynced",
-  "Connecting to Bluetooth speaker...",
-  "No Bluetooth speaker configured",
-  "Low memory: cannot start URL stream",
-  "Stream unreachable",
-  "Low memory: cannot start MP3 decoder",
-  "MP3 decoder init failed",
-  "Failed to open audio file",
-  "Paused: Bluetooth speaker unreachable",
-  "Paused: Audio output disconnected",
-  "Invalid filename",
-  "Insufficient LittleFS storage space",
-  "Failed to open upload destination",
-  "Storage full during write",
-  "Failed to finalize uploaded file",
-  "Upload aborted",
-  "Invalid JSON",
-  "Invalid PIN",
-  "Invalid folder name",
-  "Folder not found",
-  "Target folder already exists",
-  "Rename failed",
-  "Delete failed",
-  "Not Found",
-  "Method Not Allowed",
-  "Forbidden",
-  "Missing url",
-  "Only http:// and https:// streams are supported",
-  "Missing sec or delta",
-  "Built-in Storage",
-  "SD Card",
-  " (Connected)"
+#define I18N_EN_ENTRY(id, key, en) en,
+  I18N_STRING_TABLE(I18N_EN_ENTRY)
+#undef I18N_EN_ENTRY
 };
 
 static const char* const kStrKeys[STR_COUNT] = {
-  "play",
-  "pause",
-  "browse",
-  "alarm",
-  "folder_empty",
-  "folders_tap",
-  "clock_unsynced",
-  "connecting_bt",
-  "no_bt_speaker",
-  "low_mem_stream",
-  "stream_unreachable",
-  "low_mem_mp3",
-  "mp3_init_fail",
-  "open_audio_fail",
-  "paused_bt_unreach",
-  "paused_audio_disc",
-  "err_invalid_filename",
-  "err_insufficient_space",
-  "err_open_upload",
-  "err_storage_full",
-  "err_finalize_upload",
-  "err_upload_aborted",
-  "err_invalid_json",
-  "err_invalid_pin",
-  "err_invalid_folder",
-  "err_folder_not_found",
-  "err_folder_exists",
-  "err_rename_failed",
-  "err_delete_failed",
-  "err_not_found",
-  "err_method_not_allowed",
-  "err_forbidden",
-  "err_missing_url",
-  "err_http_only",
-  "err_missing_seek",
-  "label_internal_storage",
-  "label_sd_card",
-  "connected_suffix"
+#define I18N_KEY_ENTRY(id, key, en) key,
+  I18N_STRING_TABLE(I18N_KEY_ENTRY)
+#undef I18N_KEY_ENTRY
 };
 
-static String i18nActiveLang = "en";
-static String i18nOverrides[STR_COUNT];
+static char i18nPool[2][kI18nPoolBytes];
+static const char* i18nTable[2][STR_COUNT] = {
+#define I18N_INIT_EN(id, key, en) en,
+  { I18N_STRING_TABLE(I18N_INIT_EN) },
+  { I18N_STRING_TABLE(I18N_INIT_EN) }
+#undef I18N_INIT_EN
+};
+static char i18nActiveLangBuf[2][16] = { "en", "en" };
+static std::atomic<uint8_t> i18nActiveBank{0};
+
+/**
+ * @brief Copy and trim a UTF-8 string into dst without splitting multi-byte UTF-8 code points.
+ * @return Number of bytes written including the null terminator, or 0 if empty/out of space.
+ */
+static size_t copyUtf8Safe(char* dst, size_t maxBytes, const char* src) {
+  if (!dst || maxBytes < 2 || !src) return 0;
+
+  while (*src == ' ' || *src == '\t' || *src == '\r' || *src == '\n') src++;
+  size_t len = strlen(src);
+  while (len > 0) {
+    char c = src[len - 1];
+    if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
+      len--;
+    } else {
+      break;
+    }
+  }
+  if (len == 0) return 0;
+
+  size_t copyLen = (len >= maxBytes) ? (maxBytes - 1) : len;
+  if (copyLen < len) {
+    // Back up past any trailing UTF-8 continuation bytes (10xxxxxx)
+    while (copyLen > 0 && (static_cast<uint8_t>(src[copyLen]) & 0xC0) == 0x80) {
+      copyLen--;
+    }
+  }
+  if (copyLen == 0) return 0;
+
+  memcpy(dst, src, copyLen);
+  dst[copyLen] = '\0';
+  return copyLen + 1;
+}
 
 const char* tr(StrId id) {
   if (id >= STR_COUNT) return "";
-  if (i18nOverrides[id].length() > 0) return i18nOverrides[id].c_str();
-  return kEnStrings[id];
+  uint8_t bank = i18nActiveBank.load(std::memory_order_acquire);
+  return i18nTable[bank][id];
+}
+
+const char* i18nGetActiveLanguage() {
+  uint8_t bank = i18nActiveBank.load(std::memory_order_acquire);
+  return i18nActiveLangBuf[bank];
 }
 
 void i18nLoadLanguage(const String& langCode) {
@@ -108,12 +90,7 @@ void i18nLoadLanguage(const String& langCode) {
   clean.trim();
   clean.toLowerCase();
   if (clean.length() == 0) clean = "en";
-  i18nActiveLang = clean;
-
-  for (uint8_t i = 0; i < STR_COUNT; i++) {
-    i18nOverrides[i] = "";
-  }
-  if (clean == "en") return;
+  if (clean.length() > 12) return;
 
   // Validate language code characters to prevent path traversal
   for (size_t i = 0; i < clean.length(); i++) {
@@ -123,21 +100,36 @@ void i18nLoadLanguage(const String& langCode) {
     }
   }
 
-  char pathBuf[32];
-  snprintf(pathBuf, sizeof(pathBuf), AppPaths::LANG_PATH_FMT, clean.c_str());
-  if (!LittleFS.exists(pathBuf)) return;
+  uint8_t next = 1u - i18nActiveBank.load(std::memory_order_relaxed);
+  for (uint8_t i = 0; i < STR_COUNT; i++) {
+    i18nTable[next][i] = kEnStrings[i];
+  }
+  strlcpy(i18nActiveLangBuf[next], clean.c_str(), sizeof(i18nActiveLangBuf[next]));
 
-  File f = LittleFS.open(pathBuf, "r");
-  if (!f) return;
-  JsonDocument doc;
-  if (!deserializeJson(doc, f) && doc.is<JsonObject>()) {
-    for (uint8_t i = 0; i < STR_COUNT; i++) {
-      if (doc[kStrKeys[i]].is<const char*>()) {
-        String val = String(doc[kStrKeys[i]].as<const char*>());
-        val.trim();
-        if (val.length() > 0) i18nOverrides[i] = val.substring(0, 64);
+  if (clean != "en") {
+    char pathBuf[32];
+    snprintf(pathBuf, sizeof(pathBuf), AppPaths::LANG_PATH_FMT, clean.c_str());
+    File f = LittleFS.open(pathBuf, "r");
+    if (f) {
+      JsonDocument doc;
+      if (!deserializeJson(doc, f) && doc.is<JsonObject>()) {
+        size_t offset = 0;
+        for (uint8_t i = 0; i < STR_COUNT; i++) {
+          if (doc[kStrKeys[i]].is<const char*>()) {
+            const char* rawVal = doc[kStrKeys[i]].as<const char*>();
+            size_t avail = (offset < kI18nPoolBytes) ? (kI18nPoolBytes - offset) : 0;
+            size_t cap   = (avail > kI18nMaxStrBytes) ? kI18nMaxStrBytes : avail;
+            size_t used  = copyUtf8Safe(i18nPool[next] + offset, cap, rawVal);
+            if (used > 0) {
+              i18nTable[next][i] = i18nPool[next] + offset;
+              offset += used;
+            }
+          }
+        }
       }
+      f.close();
     }
   }
-  f.close();
+
+  i18nActiveBank.store(next, std::memory_order_release);
 }

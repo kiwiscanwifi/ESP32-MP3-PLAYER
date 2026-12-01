@@ -8,6 +8,8 @@
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
  * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
+ * Changelog:
+ *   - 2026-12-01 (v2.1): Added M5Stack CoreS3 (ESP32-S3) pinout and BLE-only capability flags.
  */
 #pragma once
 #include <stdint.h>

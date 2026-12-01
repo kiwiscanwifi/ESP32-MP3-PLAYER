@@ -8,6 +8,8 @@
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
  * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
+ * Changelog:
+ *   - 2026-12-01 (v2.1): Renamed sketch to mp3player.ino, added boot LittleFS migration, generalized display/LED calls.
  */
 #include <WebServer.h>
 #include <NetworkClientSecure.h>
@@ -57,6 +59,7 @@ extern "C" void MP3ResetDecoder(HMP3Decoder hMP3Decoder);
 #include "app_config.h"
 
 #include "app_state.h"
+#include "network_common.h"
 #include "eth_w5500.h"
 #include "es8388_codec.h"
 #include "i2s_audio.h"
@@ -99,7 +102,7 @@ void setup() {
   spiMutex   = xSemaphoreCreateMutex();
   Serial.printf("[BOOT] Free heap start: %d, max: %d\n", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
 
-  if (!LittleFS.begin(true, "/littlefs", 6)) {
+  if (!LittleFS.begin(true, AppPaths::FS_MOUNT, 6)) {
     setLedColor(LED_RED);
     while (1) delay(100);
   }

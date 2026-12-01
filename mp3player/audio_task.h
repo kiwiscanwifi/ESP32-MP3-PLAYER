@@ -7,6 +7,8 @@
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
  * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
+ * Changelog:
+ *   - 2026-12-01 (v2.1): Pinned Core 0 decode task, added stack watermark telemetry and PSRAM stream priming.
  */
 #pragma once
 #include <Arduino.h>
@@ -24,6 +26,10 @@ void logAudioStackWatermark() {
   }
 }
 
+/**
+ * @brief Compute next track idx locked (caller must hold audioMutex).
+ * @return Result from computeNextTrackIdxLocked.
+ */
 int computeNextTrackIdxLocked() {
   if (trackList.empty()) return 0;
   if (loopSingle) return currentIndex;
@@ -35,6 +41,11 @@ int computeNextTrackIdxLocked() {
   return currentIndex + 1;
 }
 
+/**
+ * @brief Parse hhmm.
+ * @param hhmm Parameter for parseHHMM.
+ * @return Result from parseHHMM.
+ */
 int parseHHMM(const String& hhmm) {
   if (hhmm.length() < 5 || hhmm.charAt(2) != ':') return -1;
   int h = hhmm.substring(0, 2).toInt();
@@ -43,6 +54,12 @@ int parseHHMM(const String& hhmm) {
   return h * 60 + m;
 }
 
+/**
+ * @brief Is within quiet hours.
+ * @param tmNow Parameter for isWithinQuietHours.
+ * @param qh Parameter for isWithinQuietHours.
+ * @return Result from isWithinQuietHours.
+ */
 bool isWithinQuietHours(const struct tm& tmNow, const QuietHoursConfig& qh) {
   if (!qh.enabled) return false;
   int sMin = parseHHMM(qh.start);
@@ -64,6 +81,13 @@ bool isWithinQuietHours(const struct tm& tmNow, const QuietHoursConfig& qh) {
   return false;
 }
 
+/**
+ * @brief Select playlist entry locked (caller must hold audioMutex).
+ * @param plId Parameter for selectPlaylistEntryLocked.
+ * @param itemIdx Parameter for selectPlaylistEntryLocked.
+ * @param outTrackIdx Parameter for selectPlaylistEntryLocked.
+ * @return Result from selectPlaylistEntryLocked.
+ */
 bool selectPlaylistEntryLocked(const String& plId, int itemIdx, int& outTrackIdx) {
   const CustomPlaylist* foundPl = nullptr;
   for (const auto& pl : customPlaylists) {
@@ -103,6 +127,10 @@ bool selectPlaylistEntryLocked(const String& plId, int itemIdx, int& outTrackIdx
   return false;
 }
 
+/**
+ * @brief Advance track for eof locked (caller must hold audioMutex).
+ * @return Result from advanceTrackForEofLocked.
+ */
 int advanceTrackForEofLocked() {
   if (activePlaylistMode) {
     for (const auto& pl : customPlaylists) {
@@ -131,6 +159,11 @@ int advanceTrackForEofLocked() {
 
 // --- CORE 0 TASK: Dedicated Bluetooth & MP3 Decoding (Owns RTC_FAST_ATTR Helix decoder) ---
 // Returns false if audioMutex was released/reacquired and the loop should skip decoding this tick
+/**
+ * @brief Process pending audio cmd locked (caller must hold audioMutex).
+ * @param mp3ForceRefill Parameter for processPendingAudioCmdLocked.
+ * @return Result from processPendingAudioCmdLocked.
+ */
 static bool processPendingAudioCmdLocked(bool& mp3ForceRefill) {
   AudioCommand cmd = pendingAudioCmd;
   if (cmd == AUDIO_CMD_STOP) {
@@ -232,6 +265,11 @@ static Mp3DecodeOutcome decodeOneMp3FrameLocked(bool eofReached, bool& mp3ForceR
 }
 
 // Returns false if waiting on stream priming or empty buffer (caller should yield 10ms)
+/**
+ * @brief Decode url stream step locked (caller must hold audioMutex).
+ * @param mp3ForceRefill Parameter for decodeUrlStreamStepLocked.
+ * @return Result from decodeUrlStreamStepLocked.
+ */
 static bool decodeUrlStreamStepLocked(bool& mp3ForceRefill) {
   bool clientConn = urlActiveClient && urlActiveClient->connected();
   int clientAvail = urlActiveClient ? urlActiveClient->available() : 0;
@@ -301,6 +339,10 @@ static bool decodeUrlStreamStepLocked(bool& mp3ForceRefill) {
   return true;
 }
 
+/**
+ * @brief Decode local file step locked (caller must hold audioMutex).
+ * @param mp3ForceRefill Parameter for decodeLocalFileStepLocked.
+ */
 static void decodeLocalFileStepLocked(bool& mp3ForceRefill) {
   if ((mp3BytesLeft < 1536 || mp3ForceRefill) && currentAudioPos < currentAudioSize) {
     if (mp3BytesLeft > 0 && mp3ReadPtr != mp3InBuf) {
@@ -325,6 +367,10 @@ static void decodeLocalFileStepLocked(bool& mp3ForceRefill) {
   }
 }
 
+/**
+ * @brief Audio task.
+ * @param pvParameters Parameter for audioTask.
+ */
 void audioTask(void* pvParameters) {
   (void)pvParameters;
   xSemaphoreTake(audioMutex, portMAX_DELAY);
@@ -438,6 +484,11 @@ void audioTask(void* pvParameters) {
 }
 
 // --- Play Request Gated by Bluetooth Connection (Triggers Reconnect if Disconnected) ---
+/**
+ * @brief Request play or reconnect.
+ * @param idx Parameter for requestPlayOrReconnect.
+ * @param useNext Parameter for requestPlayOrReconnect.
+ */
 void requestPlayOrReconnect(int idx, bool useNext = false) {
   xSemaphoreTake(audioMutex, portMAX_DELAY);
   isAlarming = false;

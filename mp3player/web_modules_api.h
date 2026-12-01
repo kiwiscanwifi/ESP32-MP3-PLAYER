@@ -7,6 +7,8 @@
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
  * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
+ * Changelog:
+ *   - 2026-12-01 (v2.1): Split /logs, /reboot, /gamepad/*, /asr/*, /capabilities, /identity, and /peers endpoints.
  */
 #pragma once
 #include <Arduino.h>
@@ -53,6 +55,9 @@ void handleLogs() {
   sendJsonDoc(200, doc);
 }
 
+/**
+ * @brief Handle logs clear.
+ */
 void handleLogsClear() {
   if (!requireAdminPin()) return;
   String cat = server.hasArg("cat") ? server.arg("cat") : String("all");
@@ -75,6 +80,9 @@ void handleLogsClear() {
   sendJson(200, String("{\"ok\":true,\"cleared\":\"") + cat + "\"}");
 }
 
+/**
+ * @brief Handle reboot.
+ */
 void handleReboot() {
   if (!requireAdminPin()) return;
   server.client().setNoDelay(true);
@@ -84,6 +92,9 @@ void handleReboot() {
   ESP.restart();
 }
 
+/**
+ * @brief Handle gamepad status.
+ */
 void handleGamepadStatus() {
   JsonDocument doc;
   doc["connected"]   = gamepadState.connected;
@@ -95,6 +106,9 @@ void handleGamepadStatus() {
   sendJsonDoc(200, doc);
 }
 
+/**
+ * @brief Handle gamepad scan.
+ */
 void handleGamepadScan() {
   if (!config.ble_gamepad_en) {
     sendJsonErr(400, "BLE gamepad disabled");
@@ -104,6 +118,9 @@ void handleGamepadScan() {
   sendJson(200, "{\"ok\":true,\"scanning\":true}");
 }
 
+/**
+ * @brief Handle gamepad forget.
+ */
 void handleGamepadForget() {
   bleGamepadDisconnectAndForget();
   gamepadState.connected = false;
@@ -119,6 +136,9 @@ void handleGamepadForget() {
   sendJsonOk();
 }
 
+/**
+ * @brief Process gamepad.
+ */
 void processGamepad() {
   if (gamepadState.scanning && (millis() - gamepadState.scanStartMs >= 5000UL)) {
     gamepadState.scanning = false;
@@ -126,6 +146,9 @@ void processGamepad() {
   bleGamepadDispatchPending();
 }
 
+/**
+ * @brief Handle asr status.
+ */
 void handleAsrStatus() {
   JsonDocument doc;
   {
@@ -151,6 +174,9 @@ void handleAsrStatus() {
   sendJsonDoc(200, doc);
 }
 
+/**
+ * @brief Handle asr words get.
+ */
 void handleAsrWordsGet() {
   JsonDocument doc;
   JsonArray arr = doc.to<JsonArray>();
@@ -170,6 +196,9 @@ void handleAsrWordsGet() {
   sendJsonDoc(200, doc);
 }
 
+/**
+ * @brief Handle asr words post.
+ */
 void handleAsrWordsPost() {
   JsonDocument doc;
   if (!parseJsonBody(doc)) return;
@@ -245,6 +274,9 @@ void handleAsrWordsPost() {
   sendJson(200, String("{\"ok\":true,\"count\":") + String(count) + "}");
 }
 
+/**
+ * @brief Handle asr words delete.
+ */
 void handleAsrWordsDelete() {
   if (!server.hasArg("id")) {
     sendJsonErr(400, "Missing id");
@@ -276,6 +308,9 @@ void handleAsrWordsDelete() {
   sendJson(200, String("{\"ok\":true,\"deleted\":") + String(idVal) + "}");
 }
 
+/**
+ * @brief Handle asr test.
+ */
 void handleAsrTest() {
   JsonDocument doc;
   if (!parseJsonBody(doc)) return;

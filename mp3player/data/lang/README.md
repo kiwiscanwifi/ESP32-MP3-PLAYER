@@ -6,7 +6,7 @@ Optional runtime language override files stored on LittleFS (`/lang/<code>.json`
 
 | File | URL Route | Purpose |
 | :--- | :--- | :--- |
-| `<code>.json` (e.g., `es.json`, `fr.json`) | `GET /lang/<code>.json` | JSON dictionary overriding firmware strings (`i18n.cpp`) and Web GUI labels for that language code. |
-| `<code>.json.gz` | `GET /lang/<code>.json` | Optional gzip-compressed language pack (served automatically with `Content-Encoding: gzip` when present). |
+| `en.example.json` | — | Reference English template containing all 38 firmware string keys (`I18N_STRING_TABLE` in `../../i18n.h`). Copy to `<code>.json` to create a translation. |
+| `<code>.json` (e.g., `es.json`, `fr.json`) | `GET /lang/<code>.json` | Plain UTF-8 JSON dictionary overriding firmware strings (`i18n.cpp`) and Web GUI labels for that language code. |
 
-> When no matching file exists for `config.language`, the firmware falls back to the built-in English strings in `../../i18n.cpp`.
+> When no matching `/lang/<code>.json` file exists for `config.language`, the firmware falls back to the built-in English strings defined in `../../i18n.h`.

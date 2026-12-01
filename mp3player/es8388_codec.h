@@ -7,12 +7,20 @@
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
  * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
+ * Changelog:
+ *   - 2026-12-01 (v2.1): Added ES8388 I2C codec init, idempotent volume/mute sync, and STM32 jack-detect polling.
  */
 #pragma once
 #include <Arduino.h>
 #if HAS_ES8388_CODEC
 #include <M5Unified.h>
 
+/**
+ * @brief Diag log.
+ * @param category Parameter for diagLog.
+ * @param level Parameter for diagLog.
+ * @param msg Parameter for diagLog.
+ */
 void diagLog(const char* category, const char* level, const char* msg);
 
 static bool es8388Probed = false;
@@ -25,6 +33,10 @@ inline bool es8388WriteReg(uint8_t reg, uint8_t val) {
   return M5.In_I2C.writeRegister8(ES8388_I2C_ADDR, reg, val, 100000);
 }
 
+/**
+ * @brief Es8388 set volume.
+ * @param volPct Parameter for es8388SetVolume.
+ */
 inline void es8388SetVolume(int volPct) {
   if (!es8388Detected) return;
   int clamped = constrain(volPct, 0, 100);
@@ -38,6 +50,10 @@ inline void es8388SetVolume(int volPct) {
   es8388WriteReg(0x31, regVal); // ROUT2VOL
 }
 
+/**
+ * @brief Es8388 set mute.
+ * @param muted Parameter for es8388SetMute.
+ */
 inline void es8388SetMute(bool muted) {
   if (!es8388Detected) return;
   int m = muted ? 1 : 0;
@@ -47,6 +63,10 @@ inline void es8388SetMute(bool muted) {
   es8388WriteReg(0x19, muted ? 0x04 : 0x00);
 }
 
+/**
+ * @brief Es8388 probe and init.
+ * @return Result from es8388ProbeAndInit.
+ */
 inline bool es8388ProbeAndInit() {
   if (es8388Probed) return es8388Detected;
   es8388Probed = true;
@@ -100,8 +120,23 @@ inline void es8388PollJackDetect() {
   es8388HpInserted = (val & 0x01) != 0;
 }
 #else
+/**
+ * @brief Es8388 set volume.
+ * @param volPct Parameter for es8388SetVolume.
+ */
 inline void es8388SetVolume(int volPct) { (void)volPct; }
+/**
+ * @brief Es8388 set mute.
+ * @param muted Parameter for es8388SetMute.
+ */
 inline void es8388SetMute(bool muted) { (void)muted; }
+/**
+ * @brief Es8388 probe and init.
+ * @return Result from es8388ProbeAndInit.
+ */
 inline bool es8388ProbeAndInit() { return false; }
+/**
+ * @brief Es8388 poll jack detect.
+ */
 inline void es8388PollJackDetect() {}
 #endif

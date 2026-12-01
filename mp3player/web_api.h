@@ -8,6 +8,8 @@
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
  * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
+ * Changelog:
+ *   - 2026-12-01 (v2.1): Enforced PIN on /bt_speakers, deduplicated sendJsonFileOrDefault(), ensured atomic parent dirs in writeJsonAtomicLocked().
  */
 #pragma once
 #include <Arduino.h>
@@ -21,7 +23,8 @@
 /** @brief Serialize sparse or full runtime telemetry into caller buffer using JsonBufWriter. */
 size_t buildStatusJsonBuf(bool includeAll, char* out, size_t outSize) {
   struct tm timeinfo;
-  char timeBuf[24] = "Clock Unsynced";
+  char timeBuf[64];
+  strlcpy(timeBuf, tr(STR_CLOCK_UNSYNCED), sizeof(timeBuf));
   if (getLocalTime(&timeinfo, 5)) {
     strftime(timeBuf, sizeof(timeBuf), "%a %H:%M", &timeinfo);
   }
@@ -157,21 +160,39 @@ size_t buildStatusJsonBuf(bool includeAll, char* out, size_t outSize) {
     size_t lfsTotal = LittleFS.totalBytes();
     size_t lfsUsed  = LittleFS.usedBytes();
     size_t lfsFree  = (lfsTotal > lfsUsed) ? (lfsTotal - lfsUsed) : 0;
-    char storBuf[384];
+    char storBuf[448];
+    JsonDocument sdoc;
+    JsonArray sarr = sdoc.to<JsonArray>();
+    JsonObject lfsObj = sarr.add<JsonObject>();
+    lfsObj["id"]         = "littlefs";
+    lfsObj["label"]      = tr(STR_LABEL_INTERNAL_STORAGE);
+    lfsObj["type"]       = "internal";
+    lfsObj["fs"]         = "LittleFS";
+    lfsObj["mounted"]    = true;
+    lfsObj["used_bytes"] = static_cast<unsigned long>(lfsUsed);
+    lfsObj["total_bytes"]= static_cast<unsigned long>(lfsTotal);
+    lfsObj["free_bytes"] = static_cast<unsigned long>(lfsFree);
+
+    JsonObject sdObj = sarr.add<JsonObject>();
+    sdObj["id"]          = "sd";
+    sdObj["label"]       = tr(STR_LABEL_SD_CARD);
+    sdObj["type"]        = "sd";
     if (sdMounted) {
       uint64_t sdFree = (sdTotalBytes > sdUsedBytes) ? (sdTotalBytes - sdUsedBytes) : 0;
-      snprintf(storBuf, sizeof(storBuf),
-               "[{\"id\":\"littlefs\",\"label\":\"Built-in Storage\",\"type\":\"internal\",\"fs\":\"LittleFS\",\"mounted\":true,\"used_bytes\":%lu,\"total_bytes\":%lu,\"free_bytes\":%lu},"
-               "{\"id\":\"sd\",\"label\":\"SD Card\",\"type\":\"sd\",\"card_type\":\"%s\",\"fs\":\"FAT32\",\"mounted\":true,\"used_bytes\":%llu,\"total_bytes\":%llu,\"free_bytes\":%llu}]",
-               static_cast<unsigned long>(lfsUsed), static_cast<unsigned long>(lfsTotal), static_cast<unsigned long>(lfsFree),
-               sdCardTypeStr.c_str(),
-               static_cast<unsigned long long>(sdUsedBytes), static_cast<unsigned long long>(sdTotalBytes), static_cast<unsigned long long>(sdFree));
+      sdObj["card_type"]   = sdCardTypeStr;
+      sdObj["fs"]          = "FAT32";
+      sdObj["mounted"]     = true;
+      sdObj["used_bytes"]  = static_cast<unsigned long long>(sdUsedBytes);
+      sdObj["total_bytes"] = static_cast<unsigned long long>(sdTotalBytes);
+      sdObj["free_bytes"]  = static_cast<unsigned long long>(sdFree);
     } else {
-      snprintf(storBuf, sizeof(storBuf),
-               "[{\"id\":\"littlefs\",\"label\":\"Built-in Storage\",\"type\":\"internal\",\"fs\":\"LittleFS\",\"mounted\":true,\"used_bytes\":%lu,\"total_bytes\":%lu,\"free_bytes\":%lu},"
-               "{\"id\":\"sd\",\"label\":\"SD Card\",\"type\":\"sd\",\"fs\":\"FAT32\",\"mounted\":false,\"used_bytes\":0,\"total_bytes\":0,\"free_bytes\":0}]",
-               static_cast<unsigned long>(lfsUsed), static_cast<unsigned long>(lfsTotal), static_cast<unsigned long>(lfsFree));
+      sdObj["fs"]          = "FAT32";
+      sdObj["mounted"]     = false;
+      sdObj["used_bytes"]  = 0;
+      sdObj["total_bytes"] = 0;
+      sdObj["free_bytes"]  = 0;
     }
+    serializeJson(sdoc, storBuf, sizeof(storBuf));
     w.addRawJson("storage", storBuf);
   }
   xSemaphoreGive(audioMutex);
@@ -187,6 +208,9 @@ size_t buildStatusJsonBuf(bool includeAll, char* out, size_t outSize) {
   return w.finish();
 }
 
+/**
+ * @brief Handle languages.
+ */
 void handleLanguages() {
   JsonDocument doc;
   xSemaphoreTake(audioMutex, portMAX_DELAY);
@@ -214,6 +238,9 @@ void handleLanguages() {
   sendJsonDoc(200, doc);
 }
 
+/**
+ * @brief Handle status.
+ */
 void handleStatus() {
   bool includeAll = server.rawQueryHasAll || server.hasArg("all") || (server.uri() == "/status/all");
   if (!includeAll) {
@@ -229,6 +256,9 @@ void handleStatus() {
   server.sendContent(statusJsonBuf, len);
 }
 
+/**
+ * @brief Send cmd reply.
+ */
 void sendCmdReply() {
   xSemaphoreTake(audioMutex, portMAX_DELAY);
   bool inlineStatus = config.http_inline_cmd_status;
@@ -248,6 +278,9 @@ void sendCmdReply() {
   }
 }
 
+/**
+ * @brief Handle library.
+ */
 void handleLibrary() {
   JsonDocument doc;
   {
@@ -265,6 +298,9 @@ void handleLibrary() {
   sendJsonDoc(200, doc);
 }
 
+/**
+ * @brief Handle capabilities.
+ */
 void handleCapabilities() {
   JsonDocument doc;
   xSemaphoreTake(audioMutex, portMAX_DELAY);
@@ -273,6 +309,9 @@ void handleCapabilities() {
   sendJsonDoc(200, doc);
 }
 
+/**
+ * @brief Handle identity.
+ */
 void handleIdentity() {
   JsonDocument doc;
   xSemaphoreTake(audioMutex, portMAX_DELAY);
@@ -294,6 +333,9 @@ void handleIdentity() {
   sendJsonDoc(200, doc);
 }
 
+/**
+ * @brief Handle peers.
+ */
 void handlePeers() {
   JsonDocument doc;
   JsonArray arr = doc.to<JsonArray>();
@@ -368,7 +410,19 @@ void handlePeers() {
   sendJsonDoc(200, doc);
 }
 
+/**
+ * @brief Write json atomic locked (caller must hold audioMutex).
+ * @param tmpPath Parameter for writeJsonAtomicLocked.
+ * @param finalPath Parameter for writeJsonAtomicLocked.
+ * @param doc Parameter for writeJsonAtomicLocked.
+ * @return Result from writeJsonAtomicLocked.
+ */
 bool writeJsonAtomicLocked(const char* tmpPath, const char* finalPath, JsonDocument& doc) {
+  String tmpStr(tmpPath);
+  int sl = tmpStr.lastIndexOf('/');
+  if (sl > 0) {
+    ensureDirsExistLocked(tmpStr.substring(0, sl));
+  }
   File f = LittleFS.open(tmpPath, "w");
   if (!f) return false;
   serializeJson(doc, f);
@@ -381,6 +435,11 @@ bool writeJsonAtomicLocked(const char* tmpPath, const char* finalPath, JsonDocum
   return true;
 }
 
+/**
+ * @brief Send json file or default.
+ * @param vfsPath Parameter for sendJsonFileOrDefault.
+ * @param fallbackJson Parameter for sendJsonFileOrDefault.
+ */
 void sendJsonFileOrDefault(const char* vfsPath, const char* fallbackJson) {
   xSemaphoreTake(audioMutex, portMAX_DELAY);
   int fd = ::open(vfsPath, O_RDONLY);
@@ -401,40 +460,14 @@ void sendJsonFileOrDefault(const char* vfsPath, const char* fallbackJson) {
   server.setContentLength(totalBytes);
   server.send(200, "application/json; charset=utf-8", "");
 
-  NetworkClient client = server.client();
-  size_t remaining = totalBytes;
-  while (remaining > 0 && client.connected()) {
-    size_t toRead = (remaining > sizeof(httpSlowBuf.rootChunk)) ? sizeof(httpSlowBuf.rootChunk) : remaining;
-    xSemaphoreTake(audioMutex, portMAX_DELAY);
-    ssize_t n = ::read(fd, httpSlowBuf.rootChunk, toRead);
-    xSemaphoreGive(audioMutex);
-    if (n <= 0) break;
-
-    size_t bytesRead = static_cast<size_t>(n);
-    size_t sent = 0;
-    uint32_t t0 = millis();
-    while (sent < bytesRead && client.connected()) {
-      size_t w = client.write(httpSlowBuf.rootChunk + sent, bytesRead - sent);
-      if (w > 0) {
-        sent += w;
-        httpTxBytes = httpTxBytes + static_cast<uint32_t>(w);
-        t0 = millis();
-      } else {
-        if (millis() - t0 > 2000) break;
-        delay(2);
-      }
-    }
-    if (sent < bytesRead) break;
-    remaining -= bytesRead;
-  }
-  xSemaphoreTake(audioMutex, portMAX_DELAY);
-  ::close(fd);
-  xSemaphoreGive(audioMutex);
-  if (remaining > 0) client.stop();
+  streamFdToClient(fd, totalBytes, 0, false, true, 0);
 }
 
 // --- MicroSD Storage, Diagnostic Logger, BLE Gamepad API, Reboot & Modular Static Hosting ---
 
+/**
+ * @brief Handle feed proxy.
+ */
 void handleFeedProxy() {
   String curUrl = server.hasArg("url") ? server.arg("url") : String("");
   curUrl.trim();
@@ -496,7 +529,7 @@ void handleJsonCollectionEndpoint(const char* tmpPath,
                                   void (*onReloadLocked)(),
                                   bool plainTextReply = false) {
   if (server.method() == HTTP_GET) {
-    sendJsonFileOrDefault((String("/littlefs") + finalPath).c_str(), defaultJson);
+    sendJsonFileOrDefault(toVfsPath(finalPath).c_str(), defaultJson);
     return;
   }
   if (server.method() == HTTP_POST) {
@@ -524,6 +557,11 @@ void handleJsonCollectionEndpoint(const char* tmpPath,
 }
 
 // Consolidated Web Route Dispatcher
+/**
+ * @brief Serialize bt discovered to array.
+ * @param arr Parameter for serializeBtDiscoveredToArray.
+ * @param snapshot Parameter for serializeBtDiscoveredToArray.
+ */
 static void serializeBtDiscoveredToArray(JsonArray arr, const std::vector<BtDiscoveredDevice>& snapshot) {
   for (const auto& d : snapshot) {
     JsonObject obj = arr.add<JsonObject>();
@@ -532,6 +570,9 @@ static void serializeBtDiscoveredToArray(JsonArray arr, const std::vector<BtDisc
   }
 }
 
+/**
+ * @brief Handle wifi scan.
+ */
 void handleWifiScan() {
   wifi_scan_config_t scanCfg = {};
   scanCfg.show_hidden = false;
@@ -561,6 +602,9 @@ void handleWifiScan() {
   sendJsonDoc(200, doc);
 }
 
+/**
+ * @brief Handle folder rename.
+ */
 void handleFolderRename() {
   if (!requireAdminPin()) return;
   String fromFolder = server.hasArg("from") ? sanitizeFolderName(server.arg("from")) : String("");
@@ -584,19 +628,19 @@ void handleFolderRename() {
   String toFs   = toLibraryFsPath(toFolder);
   if (!LittleFS.exists(fromFs)) {
     xSemaphoreGive(audioMutex);
-    sendJson(404, "{\"ok\":false,\"error\":\"Folder not found\"}");
+    sendJsonErr(404, tr(STR_ERR_FOLDER_NOT_FOUND));
     return;
   }
   if (LittleFS.exists(toFs)) {
     xSemaphoreGive(audioMutex);
-    sendJson(409, "{\"ok\":false,\"error\":\"Target folder already exists\"}");
+    sendJsonErr(409, tr(STR_ERR_FOLDER_EXISTS));
     return;
   }
   ensureDirsExistLocked(toFs);
   LittleFS.rmdir(toFs);
   if (!LittleFS.rename(fromFs, toFs)) {
     xSemaphoreGive(audioMutex);
-    sendJson(500, "{\"ok\":false,\"error\":\"Rename failed\"}");
+    sendJsonErr(500, tr(STR_ERR_RENAME_FAILED));
     return;
   }
   if (wasActive) {
@@ -643,6 +687,9 @@ void handleFolderRename() {
   sendJson(200, String("{\"ok\":true,\"folder\":\"") + toFolder + "\"}");
 }
 
+/**
+ * @brief Handle folder delete.
+ */
 void handleFolderDelete() {
   if (!requireAdminPin()) return;
   String targetFolder = server.hasArg("f") ? sanitizeFolderName(server.arg("f")) : String("");
@@ -662,7 +709,7 @@ void handleFolderDelete() {
   if (!dir || !dir.isDirectory()) {
     if (dir) dir.close();
     xSemaphoreGive(audioMutex);
-    sendJson(404, "{\"ok\":false,\"error\":\"Folder not found\"}");
+    sendJsonErr(404, tr(STR_ERR_FOLDER_NOT_FOUND));
     return;
   }
   std::vector<String> filesToRemove;
@@ -699,15 +746,27 @@ void handleFolderDelete() {
   scanTracksLocked();
   clampCurrentIndexLocked();
   xSemaphoreGive(audioMutex);
-  sendJson(removed ? 200 : 500, removed ? "{\"ok\":true}" : "{\"ok\":false,\"error\":\"Delete failed\"}");
+  if (removed) {
+    sendJson(200, "{\"ok\":true}");
+  } else {
+    sendJsonErr(500, tr(STR_ERR_DELETE_FAILED));
+  }
 }
 
+/**
+ * @brief Snapshot playing track locked (caller must hold audioMutex).
+ * @return Result from snapshotPlayingTrackLocked.
+ */
 static String snapshotPlayingTrackLocked() {
   return (!trackList.empty() && currentIndex >= 0 && currentIndex < (int)trackList.size())
            ? trackList[currentIndex]
            : "";
 }
 
+/**
+ * @brief Restore track index locked (caller must hold audioMutex).
+ * @param playingTrack Parameter for restoreTrackIndexLocked.
+ */
 static void restoreTrackIndexLocked(const String& playingTrack) {
   if (playingTrack.length() > 0) {
     for (size_t i = 0; i < trackList.size(); i++) {
@@ -721,6 +780,9 @@ static void restoreTrackIndexLocked(const String& playingTrack) {
   saveFolderPlaylistLocked(currentFolder, trackList);
 }
 
+/**
+ * @brief Handle reorder.
+ */
 void handleReorder() {
   JsonDocument doc;
   if (server.hasArg("plain") && !deserializeJson(doc, server.arg("plain")) && doc.is<JsonArray>()) {
@@ -742,6 +804,9 @@ void handleReorder() {
   sendText(400, "Invalid Data");
 }
 
+/**
+ * @brief Handle sort tracks.
+ */
 void handleSortTracks() {
   if (!server.hasArg("mode")) {
     sendText(400, "Missing mode");
@@ -761,6 +826,9 @@ void handleSortTracks() {
   sendText(200, "Sorted");
 }
 
+/**
+ * @brief Handle verify pin.
+ */
 void handleVerifyPin() {
   if (server.hasArg("plain")) {
     JsonDocument doc;
@@ -781,6 +849,9 @@ void handleVerifyPin() {
   sendJson(400, "{\"ok\":false,\"error\":\"Invalid JSON\"}");
 }
 
+/**
+ * @brief Handle play url.
+ */
 void handlePlayUrl() {
   String rawUrl = server.hasArg("u") ? server.arg("u") : String("");
   rawUrl.trim();
@@ -798,7 +869,7 @@ void handlePlayUrl() {
   uint16_t port = 80;
   if (!parseHttpUrlParts(rawUrl, isHttps, host, port, path)) {
     xSemaphoreGive(audioMutex);
-    sendJson(400, "{\"ok\":false,\"error\":\"Only http:// and https:// streams are supported\"}");
+    sendJsonErr(400, tr(STR_ERR_HTTP_ONLY));
     return;
   }
 
@@ -844,11 +915,14 @@ void handlePlayUrl() {
   sendCmdReply();
 }
 
+/**
+ * @brief Handle seek.
+ */
 void handleSeek() {
   bool hasSec = server.hasArg("sec");
   bool hasDelta = server.hasArg("delta");
   if (!hasSec && !hasDelta) {
-    sendJson(400, "{\"ok\":false,\"error\":\"Missing sec or delta\"}");
+    sendJsonErr(400, tr(STR_ERR_MISSING_SEEK));
     return;
   }
 
@@ -875,6 +949,9 @@ void handleSeek() {
   sendCmdReply();
 }
 
+/**
+ * @brief Handle config.
+ */
 void handleConfig() {
   if (server.method() == HTTP_GET) {
     JsonDocument doc;
@@ -917,6 +994,9 @@ void handleConfig() {
   }
 }
 
+/**
+ * @brief Handle web request.
+ */
 void handleWebRequest() {
   httpReqCount = httpReqCount + 1;
   xSemaphoreTake(audioMutex, portMAX_DELAY);
@@ -1025,7 +1105,7 @@ void handleWebRequest() {
     } else if (server.method() == HTTP_DELETE) {
       handleAsrWordsDelete();
     } else {
-      server.send(405, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"Method not allowed\"}");
+      sendJsonErr(405, tr(STR_ERR_METHOD_NOT_ALLOWED));
     }
     return;
   }
@@ -1298,6 +1378,7 @@ void handleWebRequest() {
     return;
   }
   if (uri == "/bt_speakers" && server.method() == HTTP_POST) {
+    if (!requireAdminPin()) return;
     if (server.hasArg("plain")) {
       JsonDocument doc;
       if (!deserializeJson(doc, server.arg("plain")) && doc["bt_speakers"].is<JsonArray>()) {
@@ -1399,7 +1480,6 @@ void handleWebRequest() {
     return;
   }
   if (uri == "/themes") {
-    if (server.method() == HTTP_POST && !requireAdminPin()) return;
     handleJsonCollectionEndpoint(AppPaths::THEMES_TMP, AppPaths::THEMES_JSON, "{}", false, loadDisplayThemeLocked);
     return;
   }
@@ -1424,9 +1504,12 @@ void handleWebRequest() {
     return;
   }
 
-  server.send(404, "text/plain; charset=utf-8", "Not Found");
+  server.send(404, "text/plain; charset=utf-8", tr(STR_ERR_NOT_FOUND));
 }
 
+/**
+ * @brief Init web server.
+ */
 inline void initWebServer() {
   server.enableCORS(true);
   server.on("/upload", HTTP_POST, []() {

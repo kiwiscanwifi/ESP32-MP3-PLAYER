@@ -7,50 +7,59 @@
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
  * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
+ * Changelog:
+ *   - 2026-12-01 (v2.1): Implemented 5-folder LittleFS layout (public/, config/, library/, lang/, logs/), /public/resources, boot migration, and matchesFileList().
+ *   - 2026-12-01 (v2.2): Removed .gz asset constants and probing helpers.
  */
 #pragma once
 #include <Arduino.h>
 #include <LittleFS.h>
 
+#define APP_FS_MOUNT_STR    "/littlefs"
+#define APP_DIR_PUBLIC_STR  "/public"
+#define APP_DIR_CONFIG_STR  "/config"
+#define APP_DIR_LIBRARY_STR "/library"
+#define APP_DIR_LANG_STR    "/lang"
+#define APP_DIR_LOGS_STR    "/logs"
+
 namespace AppPaths {
-  // Directory Roots
-  static constexpr const char* DIR_PUBLIC           = "/public";
-  static constexpr const char* DIR_CONFIG           = "/config";
-  static constexpr const char* DIR_LIBRARY          = "/library";
+  // Filesystem Mount & Base Directory Roots (composed from APP_DIR_*_STR)
+  static constexpr const char* FS_MOUNT             = APP_FS_MOUNT_STR;
+  static constexpr const char* DIR_PUBLIC           = APP_DIR_PUBLIC_STR;
+  static constexpr const char* DIR_CONFIG           = APP_DIR_CONFIG_STR;
+  static constexpr const char* DIR_LIBRARY          = APP_DIR_LIBRARY_STR;
+  static constexpr const char* DIR_LOGS             = APP_DIR_LOGS_STR;
+  static constexpr const char* DIR_LANG             = APP_DIR_LANG_STR;
+  static constexpr const char* DIR_CDN              = APP_DIR_PUBLIC_STR "/cdn";
+  static constexpr const char* DIR_RESOURCES        = APP_DIR_PUBLIC_STR "/resources";
 
   // Private JSON Databases & Atomic Temp Files (API-only, never served as static assets)
-  static constexpr const char* CONFIG_JSON          = "/config/config.json";
-  static constexpr const char* ALARMS_JSON          = "/config/alarms.json";
-  static constexpr const char* ALARMS_TMP           = "/config/.alarms.tmp";
-  static constexpr const char* SCHEDULES_JSON       = "/config/schedules.json";
-  static constexpr const char* SCHEDULES_TMP        = "/config/.schedules.tmp";
-  static constexpr const char* PLAYLISTS_JSON       = "/config/playlists.json";
-  static constexpr const char* PLAYLISTS_TMP        = "/config/.playlists.tmp";
-  static constexpr const char* DEVICES_JSON         = "/config/devices.json";
-  static constexpr const char* DEVICES_TMP          = "/config/.devices.tmp";
-  static constexpr const char* AUDIOBOOKS_JSON      = "/config/audiobooks.json";
-  static constexpr const char* AUDIOBOOKS_TMP       = "/config/.audiobooks.tmp";
-  static constexpr const char* FEEDS_JSON           = "/config/feeds.json";
-  static constexpr const char* FEEDS_TMP            = "/config/.feeds.tmp";
-  static constexpr const char* ASR_WORDS_JSON       = "/config/asr_words.json";
-  static constexpr const char* ASR_WORDS_TMP        = "/config/.asr_words.tmp";
+  static constexpr const char* CONFIG_JSON          = APP_DIR_CONFIG_STR "/config.json";
+  static constexpr const char* ALARMS_JSON          = APP_DIR_CONFIG_STR "/alarms.json";
+  static constexpr const char* ALARMS_TMP           = APP_DIR_CONFIG_STR "/.alarms.tmp";
+  static constexpr const char* SCHEDULES_JSON       = APP_DIR_CONFIG_STR "/schedules.json";
+  static constexpr const char* SCHEDULES_TMP        = APP_DIR_CONFIG_STR "/.schedules.tmp";
+  static constexpr const char* PLAYLISTS_JSON       = APP_DIR_CONFIG_STR "/playlists.json";
+  static constexpr const char* PLAYLISTS_TMP        = APP_DIR_CONFIG_STR "/.playlists.tmp";
+  static constexpr const char* DEVICES_JSON         = APP_DIR_CONFIG_STR "/devices.json";
+  static constexpr const char* DEVICES_TMP          = APP_DIR_CONFIG_STR "/.devices.tmp";
+  static constexpr const char* AUDIOBOOKS_JSON      = APP_DIR_CONFIG_STR "/audiobooks.json";
+  static constexpr const char* AUDIOBOOKS_TMP       = APP_DIR_CONFIG_STR "/.audiobooks.tmp";
+  static constexpr const char* FEEDS_JSON           = APP_DIR_CONFIG_STR "/feeds.json";
+  static constexpr const char* FEEDS_TMP            = APP_DIR_CONFIG_STR "/.feeds.tmp";
+  static constexpr const char* ASR_WORDS_JSON       = APP_DIR_CONFIG_STR "/asr_words.json";
+  static constexpr const char* ASR_WORDS_TMP        = APP_DIR_CONFIG_STR "/.asr_words.tmp";
   static constexpr const char* FOLDER_PLAYLIST_ROOT = "/playlist.json";
   static constexpr const char* UPLOAD_TMP           = "/.upload.tmp";
 
-  // Public Web UI Assets, Language Packs & Log Directories
-  static constexpr const char* INDEX_HTML           = "/public/index.html";
-  static constexpr const char* INDEX_HTML_GZ        = "/public/index.html.gz";
-  static constexpr const char* SETUP_HTML           = "/public/setup.html";
-  static constexpr const char* SETUP_HTML_GZ        = "/public/setup.html.gz";
-  static constexpr const char* THEMES_JSON          = "/public/themes.json";
-  static constexpr const char* THEMES_TMP           = "/public/.themes.tmp";
-  static constexpr const char* GUI_VERSION_JSON     = "/public/gui_version.json";
-  static constexpr const char* DIR_LOGS             = "/logs";
-  static constexpr const char* DIR_LANG             = "/lang";
-  static constexpr const char* DIR_CDN              = "/public/cdn";
-  static constexpr const char* DIR_RESOURCES        = "/public/resources";
-  static constexpr const char* LOG_PATH_FMT         = "/logs/%s.log";
-  static constexpr const char* LANG_PATH_FMT        = "/lang/%s.json";
+  // Public Web UI Assets & Format Templates
+  static constexpr const char* INDEX_HTML           = APP_DIR_PUBLIC_STR "/index.html";
+  static constexpr const char* SETUP_HTML           = APP_DIR_PUBLIC_STR "/setup.html";
+  static constexpr const char* THEMES_JSON          = APP_DIR_PUBLIC_STR "/themes.json";
+  static constexpr const char* THEMES_TMP           = APP_DIR_PUBLIC_STR "/.themes.tmp";
+  static constexpr const char* GUI_VERSION_JSON     = APP_DIR_PUBLIC_STR "/gui_version.json";
+  static constexpr const char* LOG_PATH_FMT         = APP_DIR_LOGS_STR "/%s.log";
+  static constexpr const char* LANG_PATH_FMT        = APP_DIR_LANG_STR "/%s.json";
 
   // Web GUI Upload Auto-Route Tables & Log Categories
   static constexpr const char* kWebGuiRootFiles[] = {
@@ -88,35 +97,33 @@ namespace AppPaths {
     return false;
   }
 
-  inline bool isWebGuiRootFile(const String& name) {
-    String base = name;
-    if (base.endsWith(".gz")) base = base.substring(0, base.length() - 3);
-    for (const char* f : kWebGuiRootFiles) {
-      if (base.equalsIgnoreCase(f)) return true;
+  template <size_t N>
+  inline bool matchesFileList(const String& name, const char* const (&list)[N]) {
+    for (size_t i = 0; i < N; i++) {
+      if (name.equalsIgnoreCase(list[i])) return true;
     }
     return false;
+  }
+
+  inline bool isWebGuiRootFile(const String& name) {
+    return matchesFileList(name, kWebGuiRootFiles);
   }
 
   inline bool isWebGuiResourceFile(const String& name) {
-    String base = name;
-    if (base.endsWith(".gz")) base = base.substring(0, base.length() - 3);
-    for (const char* f : kWebGuiResourceFiles) {
-      if (base.equalsIgnoreCase(f)) return true;
-    }
-    return false;
+    return matchesFileList(name, kWebGuiResourceFiles);
   }
 
   inline bool isWebGuiCdnFile(const String& name) {
-    String base = name;
-    if (base.endsWith(".gz")) base = base.substring(0, base.length() - 3);
-    for (const char* f : kWebGuiCdnFiles) {
-      if (base.equalsIgnoreCase(f)) return true;
-    }
-    return false;
+    return matchesFileList(name, kWebGuiCdnFiles);
   }
 }
 
 // --- Path & Filename Sanitization Helpers ---
+/**
+ * @brief Sanitize filename.
+ * @param raw Parameter for sanitizeFilename.
+ * @return Result from sanitizeFilename.
+ */
 inline String sanitizeFilename(const String& raw) {
   String s = raw;
   int slash = s.lastIndexOf('/');
@@ -141,10 +148,20 @@ inline String sanitizeFilename(const String& raw) {
   return s;
 }
 
+/**
+ * @brief Is reserved system file.
+ * @param fname Parameter for isReservedSystemFile.
+ * @return Result from isReservedSystemFile.
+ */
 inline bool isReservedSystemFile(const String& fname) {
   return AppPaths::isReservedSystemFile(fname);
 }
 
+/**
+ * @brief Sanitize folder name.
+ * @param raw Parameter for sanitizeFolderName.
+ * @return Result from sanitizeFolderName.
+ */
 inline String sanitizeFolderName(const String& raw) {
   String s = raw;
   s.trim();
@@ -171,6 +188,10 @@ inline String sanitizeFolderName(const String& raw) {
   return clean;
 }
 
+/**
+ * @brief Ensure dirs exist locked (caller must hold audioMutex).
+ * @param folder Parameter for ensureDirsExistLocked.
+ */
 inline void ensureDirsExistLocked(const String& folder) {
   if (folder == "/" || folder.length() == 0) return;
   int start = 1;
@@ -183,6 +204,20 @@ inline void ensureDirsExistLocked(const String& folder) {
     if (slash < 0) break;
     start = slash + 1;
   }
+}
+
+/**
+ * @brief Prepend the LittleFS VFS mount prefix (AppPaths::FS_MOUNT) to a logical LittleFS path.
+ * @param logicalPath Logical LittleFS path starting with '/'.
+ * @return Full POSIX VFS path suitable for ::open() and ::stat().
+ */
+inline String toVfsPath(const String& logicalPath) {
+  if (logicalPath.startsWith(AppPaths::FS_MOUNT)) {
+    return logicalPath;
+  }
+  return logicalPath.startsWith("/")
+    ? (String(AppPaths::FS_MOUNT) + logicalPath)
+    : (String(AppPaths::FS_MOUNT) + "/" + logicalPath);
 }
 
 /**
@@ -202,6 +237,12 @@ inline String toLibraryFsPath(const String& logicalFolder) {
     : (String(AppPaths::DIR_LIBRARY) + "/" + logicalFolder);
 }
 
+/**
+ * @brief Get track full path.
+ * @param folder Parameter for getTrackFullPath.
+ * @param filename Parameter for getTrackFullPath.
+ * @return Result from getTrackFullPath.
+ */
 inline String getTrackFullPath(const String& folder, const String& filename) {
   return toLibraryFsPath(folder) + "/" + filename;
 }
@@ -211,12 +252,13 @@ inline String getTrackFullPath(const String& folder, const String& filename) {
  *        GUI assets to /public/, and root MP3/cover/playlist files to /library/.
  */
 inline void migrateLegacyFilesLocked() {
-  if (!LittleFS.exists(AppPaths::DIR_CONFIG))  LittleFS.mkdir(AppPaths::DIR_CONFIG);
-  if (!LittleFS.exists(AppPaths::DIR_PUBLIC))  LittleFS.mkdir(AppPaths::DIR_PUBLIC);
-  if (!LittleFS.exists(AppPaths::DIR_CDN))     LittleFS.mkdir(AppPaths::DIR_CDN);
-  if (!LittleFS.exists(AppPaths::DIR_LIBRARY)) LittleFS.mkdir(AppPaths::DIR_LIBRARY);
-  if (!LittleFS.exists(AppPaths::DIR_LANG))    LittleFS.mkdir(AppPaths::DIR_LANG);
-  if (!LittleFS.exists(AppPaths::DIR_LOGS))    LittleFS.mkdir(AppPaths::DIR_LOGS);
+  if (!LittleFS.exists(AppPaths::DIR_CONFIG))    LittleFS.mkdir(AppPaths::DIR_CONFIG);
+  if (!LittleFS.exists(AppPaths::DIR_PUBLIC))    LittleFS.mkdir(AppPaths::DIR_PUBLIC);
+  if (!LittleFS.exists(AppPaths::DIR_CDN))       LittleFS.mkdir(AppPaths::DIR_CDN);
+  if (!LittleFS.exists(AppPaths::DIR_RESOURCES)) LittleFS.mkdir(AppPaths::DIR_RESOURCES);
+  if (!LittleFS.exists(AppPaths::DIR_LIBRARY))   LittleFS.mkdir(AppPaths::DIR_LIBRARY);
+  if (!LittleFS.exists(AppPaths::DIR_LANG))      LittleFS.mkdir(AppPaths::DIR_LANG);
+  if (!LittleFS.exists(AppPaths::DIR_LOGS))      LittleFS.mkdir(AppPaths::DIR_LOGS);
 
   static constexpr const char* kLegacyConfigFiles[] = {
     "/config.json", "/alarms.json", "/schedules.json", "/playlists.json",
@@ -230,11 +272,20 @@ inline void migrateLegacyFilesLocked() {
   }
 
   static constexpr const char* kLegacyPublicFiles[] = {
-    "/index.html", "/index.html.gz", "/setup.html", "/setup.html.gz",
+    "/index.html", "/setup.html",
     "/themes.json", "/gui_version.json"
   };
   for (const char* oldPath : kLegacyPublicFiles) {
     String newPath = String(AppPaths::DIR_PUBLIC) + oldPath;
+    if (LittleFS.exists(oldPath) && !LittleFS.exists(newPath)) {
+      LittleFS.rename(oldPath, newPath);
+    }
+  }
+
+  // Move any legacy root-level Web GUI JS/CSS assets into /public/resources/
+  for (const char* resName : AppPaths::kWebGuiResourceFiles) {
+    String oldPath = String("/") + resName;
+    String newPath = String(AppPaths::DIR_RESOURCES) + oldPath;
     if (LittleFS.exists(oldPath) && !LittleFS.exists(newPath)) {
       LittleFS.rename(oldPath, newPath);
     }

@@ -7,6 +7,8 @@
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
  * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
+ * Changelog:
+ *   - 2026-12-01 (v2.1): Added Core 1 ESP-IDF task watchdog setup, feed, and hardware reset reason string helper.
  */
 #pragma once
 #include <Arduino.h>

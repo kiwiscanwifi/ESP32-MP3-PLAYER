@@ -7,6 +7,8 @@
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
  * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
+ * Changelog:
+ *   - 2026-12-01 (v2.1): Renamed server to PlayerWebServer, converted timers to uint32_t, removed redundant exists() check.
  */
 #pragma once
 #include <Arduino.h>
@@ -121,7 +123,7 @@ static volatile bool ethConnected     = false;
 static char currentIpStr[20]          = "0.0.0.0";
 static char wifiIpStr[20]             = "0.0.0.0";
 static char ethIpStr[20]              = "0.0.0.0";
-static char ntpServerBuf[64]          = "192.168.0.1";
+static char ntpServerBuf[64]          = NET_DEFAULT_NTP_STR;
 
 // MicroSD Storage & Diagnostic Logger State
 static bool sdMounted                 = false;
@@ -227,7 +229,14 @@ int btPendingPlayIdx              = 0;
 
 uint32_t btScanStartMs            = 0;
 
+/**
+ * @brief Init bluetooth stack.
+ */
 void initBluetoothStack();
+/**
+ * @brief Start priority connect async.
+ * @return Result from startPriorityConnectAsync.
+ */
 bool startPriorityConnectAsync();
 
 // Timer, Epoch-Minute Schedule & Fade-In State
@@ -258,7 +267,6 @@ String activeUnifiedVersion           = UNIFIED_VERSION;
 inline void loadGuiVersionLocked() {
   activeGuiVersion     = GUI_VERSION;
   activeUnifiedVersion = String(FW_VERSION) + "." + activeGuiVersion;
-  if (!LittleFS.exists(AppPaths::GUI_VERSION_JSON)) return;
   File f = LittleFS.open(AppPaths::GUI_VERSION_JSON, "r");
   if (!f) return;
   JsonDocument doc;
@@ -273,6 +281,9 @@ inline void loadGuiVersionLocked() {
   f.close();
 }
 
+/**
+ * @brief Init default config maps.
+ */
 inline void initDefaultConfigMaps() {
   ConfigManager::initDefaults(config);
 }

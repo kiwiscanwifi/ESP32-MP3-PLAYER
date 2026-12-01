@@ -7,14 +7,34 @@
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
  * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
+ * Changelog:
+ *   - 2026-12-01 (v2.1): Added CI1302 UART 5-byte frame parser, /config/asr_words.json persistence, and 350 ms debounce.
  */
 #pragma once
 #include <Arduino.h>
 #include <LittleFS.h>
 #include <ArduinoJson.h>
 
+/**
+ * @brief Diag log.
+ * @param category Parameter for diagLog.
+ * @param level Parameter for diagLog.
+ * @param msg Parameter for diagLog.
+ */
 void diagLog(const char* category, const char* level, const char* msg);
+/**
+ * @brief Flash led non blocking.
+ * @param color Parameter for flashLedNonBlocking.
+ * @param durationMs Parameter for flashLedNonBlocking.
+ */
 void flashLedNonBlocking(RgbColor color, uint32_t durationMs);
+/**
+ * @brief Write json atomic locked (caller must hold audioMutex).
+ * @param tmpPath Parameter for writeJsonAtomicLocked.
+ * @param finalPath Parameter for writeJsonAtomicLocked.
+ * @param doc Parameter for writeJsonAtomicLocked.
+ * @return Result from writeJsonAtomicLocked.
+ */
 bool writeJsonAtomicLocked(const char* tmpPath, const char* finalPath, JsonDocument& doc);
 
 /** @brief Voice command ID to player action mapping entry stored in /asr_words.json. */
@@ -32,6 +52,9 @@ static uint8_t asrPendingCmd = 0;
 static int asrLastDebouncedId = -1;
 static uint32_t asrLastDebouncedMs = 0;
 
+/**
+ * @brief Sync asr map from words locked (caller must hold audioMutex).
+ */
 inline void syncAsrMapFromWordsLocked() {
   config.asr_map.clear();
   for (const auto& w : asrWords) {
@@ -41,6 +64,10 @@ inline void syncAsrMapFromWordsLocked() {
   }
 }
 
+/**
+ * @brief Save asr words locked (caller must hold audioMutex).
+ * @return Result from saveAsrWordsLocked.
+ */
 inline bool saveAsrWordsLocked() {
   JsonDocument doc;
   JsonArray arr = doc.to<JsonArray>();
@@ -55,6 +82,9 @@ inline bool saveAsrWordsLocked() {
   return writeJsonAtomicLocked(AppPaths::ASR_WORDS_TMP, AppPaths::ASR_WORDS_JSON, doc);
 }
 
+/**
+ * @brief Seed default asr words locked (caller must hold audioMutex).
+ */
 inline void seedDefaultAsrWordsLocked() {
   asrWords.clear();
   auto addDef = [](uint8_t id, const char* phrase, const char* action) {
@@ -77,6 +107,9 @@ inline void seedDefaultAsrWordsLocked() {
   syncAsrMapFromWordsLocked();
 }
 
+/**
+ * @brief Load asr words locked (caller must hold audioMutex).
+ */
 inline void loadAsrWordsLocked() {
   if (!LittleFS.exists(AppPaths::ASR_WORDS_JSON)) {
     seedDefaultAsrWordsLocked();
@@ -112,6 +145,9 @@ inline void loadAsrWordsLocked() {
   syncAsrMapFromWordsLocked();
 }
 
+/**
+ * @brief Init ci1302 asr.
+ */
 inline void initCi1302Asr() {
 #if HAS_ASR_VOICE
   if (!config.asr_enabled) {
@@ -129,6 +165,10 @@ inline void initCi1302Asr() {
 #endif
 }
 
+/**
+ * @brief Asr send raw frame.
+ * @param cmdId Parameter for asrSendRawFrame.
+ */
 inline void asrSendRawFrame(uint8_t cmdId) {
 #if HAS_ASR_VOICE
   if (!asrReady) return;
@@ -187,6 +227,9 @@ inline void handleCi1302Command(uint8_t cmdId, bool bypassDebounce = false) {
   }
 }
 
+/**
+ * @brief Process ci1302 asr.
+ */
 inline void processCi1302Asr() {
 #if HAS_ASR_VOICE
   if (!config.asr_enabled || !asrReady) return;

@@ -7,6 +7,8 @@
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
  * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
+ * Changelog:
+ *   - 2026-12-01 (v2.1): Renamed from core2_display.h, added /public/themes.json hexToRgb565() loader, immediate redraw, and dynamic cycle_theme.
  */
 #pragma once
 #include <Arduino.h>
@@ -14,14 +16,51 @@
 #include <sys/time.h>
 
 // Forward declarations from mp3player.ino
+/**
+ * @brief Request play or reconnect.
+ * @param idx Parameter for requestPlayOrReconnect.
+ * @param advanceTrack Parameter for requestPlayOrReconnect.
+ */
 void requestPlayOrReconnect(int idx, bool advanceTrack);
+/**
+ * @brief Stop playback locked (caller must hold audioMutex).
+ */
 void stopPlaybackLocked();
+/**
+ * @brief Cancel alarm locked (caller must hold audioMutex).
+ */
 void cancelAlarmLocked();
+/**
+ * @brief Switch folder locked (caller must hold audioMutex).
+ * @param folder Parameter for switchFolderLocked.
+ * @param autoPlay Parameter for switchFolderLocked.
+ * @param resetIndex Parameter for switchFolderLocked.
+ */
 void switchFolderLocked(String folder, bool autoPlay, bool resetIndex);
+/**
+ * @brief Step folder locked (caller must hold audioMutex).
+ * @param delta Parameter for stepFolderLocked.
+ */
 void stepFolderLocked(int delta);
+/**
+ * @brief Is audio sink ready.
+ * @return Result from isAudioSinkReady.
+ */
 bool isAudioSinkReady();
+/**
+ * @brief Save config locked (caller must hold audioMutex).
+ */
 void saveConfigLocked();
+/**
+ * @brief Update status led.
+ */
 void updateStatusLed();
+/**
+ * @brief Get track full path.
+ * @param folder Parameter for getTrackFullPath.
+ * @param file Parameter for getTrackFullPath.
+ * @return Result from getTrackFullPath.
+ */
 String getTrackFullPath(const String& folder, const String& file);
 
 #if HAS_DISPLAY
@@ -53,6 +92,12 @@ struct DisplayThemePalette {
 static DisplayThemePalette activeDisplayTheme = { 0x0041, 0x08A3, 0x1947, 0x0883, 0x15D0, 0xFFFF, 0x9537 };
 static std::vector<String> availableDisplayThemes;
 
+/**
+ * @brief Hex to rgb565.
+ * @param hex Parameter for hexToRgb565.
+ * @param fallback Parameter for hexToRgb565.
+ * @return Result from hexToRgb565.
+ */
 inline uint16_t hexToRgb565(const char* hex, uint16_t fallback) {
   if (!hex) return fallback;
   if (hex[0] == '#') hex++;
@@ -66,6 +111,11 @@ inline uint16_t hexToRgb565(const char* hex, uint16_t fallback) {
   return static_cast<uint16_t>(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3));
 }
 
+/**
+ * @brief Get builtin display theme.
+ * @param name Parameter for getBuiltinDisplayTheme.
+ * @return Result from getBuiltinDisplayTheme.
+ */
 inline DisplayThemePalette getBuiltinDisplayTheme(const String& name) {
   if (name == "cyan")      return { 0x0062, 0x08C4, 0x1188, 0x08A4, 0x05BB, 0xFFFF, 0x7E9F };
   if (name == "amber")     return { 0x1060, 0x1881, 0x3922, 0x1861, 0xFD20, 0xFFFF, 0xD4C0 };
@@ -74,6 +124,9 @@ inline DisplayThemePalette getBuiltinDisplayTheme(const String& name) {
   return { 0x0041, 0x08A3, 0x1947, 0x0883, 0x15D0, 0xFFFF, 0x9537 };
 }
 
+/**
+ * @brief Load display theme locked (caller must hold audioMutex).
+ */
 inline void loadDisplayThemeLocked() {
   DisplayThemePalette pal = getBuiltinDisplayTheme(config.display_theme);
   availableDisplayThemes.clear();
@@ -106,10 +159,18 @@ inline void loadDisplayThemeLocked() {
   displayLastRenderMs = 0;
 }
 
+/**
+ * @brief Get display theme.
+ * @return Result from getDisplayTheme.
+ */
 inline DisplayThemePalette getDisplayTheme() {
   return activeDisplayTheme;
 }
 
+/**
+ * @brief Display get battery pct.
+ * @return Result from displayGetBatteryPct.
+ */
 inline int displayGetBatteryPct() {
 #if HAS_BATTERY_PMIC
   if (!boardHwReady) return -1;
@@ -125,6 +186,9 @@ inline int displayGetBatteryPct() {
 #endif
 }
 
+/**
+ * @brief Display sync rtc from system.
+ */
 inline void displaySyncRtcFromSystem() {
   if (!boardHwReady || displayRtcSyncedToNtp) return;
   time_t now = time(nullptr);
@@ -144,6 +208,9 @@ inline void displaySyncRtcFromSystem() {
   Serial.println("[RTC] BM8563 synced from NTP");
 }
 
+/**
+ * @brief Apply display config.
+ */
 inline void applyDisplayConfig() {
   loadDisplayThemeLocked();
   if (!boardHwReady) return;
@@ -155,6 +222,9 @@ inline void applyDisplayConfig() {
   M5.Display.setBrightness(displayScreenAwake ? br : 0);
 }
 
+/**
+ * @brief Core2 wake screen.
+ */
 inline void core2WakeScreen() {
   displayLastTouchMs = millis();
   if (!displayScreenAwake) {
@@ -163,6 +233,9 @@ inline void core2WakeScreen() {
   }
 }
 
+/**
+ * @brief Init board hardware.
+ */
 inline void initBoardHardware() {
   auto cfg = M5.config();
   cfg.clear_display = true;
@@ -205,6 +278,10 @@ inline void initBoardHardware() {
   boardHwReady = true;
 }
 
+/**
+ * @brief Execute player action.
+ * @param act Parameter for executePlayerAction.
+ */
 inline void executePlayerAction(const String& act) {
   core2WakeScreen();
   if (act == "none" || act.length() == 0) return;
@@ -316,6 +393,9 @@ inline void executePlayerAction(const String& act) {
   }
 }
 
+/**
+ * @brief Render display frame.
+ */
 inline void renderDisplayFrame() {
   if (!boardHwReady || !displayScreenAwake) return;
   LovyanGFX& gfx = displaySpriteOk ? static_cast<LovyanGFX&>(displaySprite) : static_cast<LovyanGFX&>(M5.Display);
@@ -536,6 +616,9 @@ inline void renderDisplayFrame() {
   else gfx.endWrite();
 }
 
+/**
+ * @brief Process display and touch.
+ */
 inline void processDisplayAndTouch() {
   if (!boardHwReady) return;
   M5.update();
@@ -603,15 +686,38 @@ inline void processDisplayAndTouch() {
   }
 }
 #else
+/**
+ * @brief Display get battery pct.
+ * @return Result from displayGetBatteryPct.
+ */
 inline int displayGetBatteryPct() { return -1; }
+/**
+ * @brief Display sync rtc from system.
+ */
 inline void displaySyncRtcFromSystem() {}
+/**
+ * @brief Load display theme locked (caller must hold audioMutex).
+ */
 inline void loadDisplayThemeLocked() {}
+/**
+ * @brief Apply display config.
+ */
 inline void applyDisplayConfig() {}
+/**
+ * @brief Init board hardware.
+ */
 inline void initBoardHardware() {
   auto cfg = M5.config();
   cfg.internal_spk = false;
   M5.begin(cfg);
 }
+/**
+ * @brief Execute player action.
+ * @param act Parameter for executePlayerAction.
+ */
 inline void executePlayerAction(const String& act) { (void)act; }
+/**
+ * @brief Process display and touch.
+ */
 inline void processDisplayAndTouch() { M5.update(); }
 #endif

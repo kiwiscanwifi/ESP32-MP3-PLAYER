@@ -7,6 +7,8 @@
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
  * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
+ * Changelog:
+ *   - 2026-12-01 (v2.1): Moved alarms/schedules/playlists to /config/, removed redundant exists(), rollover-safe uint32_t timers.
  */
 #pragma once
 #include <Arduino.h>
@@ -16,7 +18,6 @@
 /** @brief Load alarms from /alarms.json (caller must hold audioMutex). */
 void loadAlarmsLocked() {
   alarmList.clear();
-  if (!LittleFS.exists(AppPaths::ALARMS_JSON)) return;
   File file = LittleFS.open(AppPaths::ALARMS_JSON, "r");
   if (!file) return;
 
@@ -38,6 +39,9 @@ void loadAlarmsLocked() {
   file.close();
 }
 
+/**
+ * @brief Save alarms locked (caller must hold audioMutex).
+ */
 void saveAlarmsLocked() {
   JsonDocument doc;
   JsonArray arr = doc.to<JsonArray>();
@@ -57,10 +61,12 @@ void saveAlarmsLocked() {
   }
 }
 
+/**
+ * @brief Load schedules locked (caller must hold audioMutex).
+ */
 void loadSchedulesLocked() {
   quietHours = QuietHoursConfig{};
   scheduleRules.clear();
-  if (!LittleFS.exists(AppPaths::SCHEDULES_JSON)) return;
   File file = LittleFS.open(AppPaths::SCHEDULES_JSON, "r");
   if (!file) return;
 
@@ -94,9 +100,11 @@ void loadSchedulesLocked() {
   file.close();
 }
 
+/**
+ * @brief Load playlists locked (caller must hold audioMutex).
+ */
 void loadPlaylistsLocked() {
   customPlaylists.clear();
-  if (!LittleFS.exists(AppPaths::PLAYLISTS_JSON)) return;
   File file = LittleFS.open(AppPaths::PLAYLISTS_JSON, "r");
   if (!file) return;
 
@@ -121,6 +129,9 @@ void loadPlaylistsLocked() {
   file.close();
 }
 
+/**
+ * @brief Save playlists locked (caller must hold audioMutex).
+ */
 void savePlaylistsLocked() {
   JsonDocument doc;
   JsonArray arr = doc.to<JsonArray>();
@@ -143,6 +154,9 @@ void savePlaylistsLocked() {
 }
 
 // --- Process Smooth Alarm Volume Fade-In (Called on Core 1) ---
+/**
+ * @brief Process volume fade.
+ */
 void processVolumeFade() {
   if (!isFading) return;
   xSemaphoreTake(audioMutex, portMAX_DELAY);

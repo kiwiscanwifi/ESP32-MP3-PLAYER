@@ -7,6 +7,8 @@
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
  * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
+ * Changelog:
+ *   - 2026-12-01 (v2.1): Auto-routed uploads to /public/, /public/resources/, /public/cdn/, or /library/; gated library rescan.
  */
 #pragma once
 #include <Arduino.h>
@@ -150,17 +152,8 @@ void handleFileUpload() {
         }
       }
       if (!uploadFailed) {
-        if (currentUploadTargetPath == AppPaths::INDEX_HTML_GZ) {
-          LittleFS.remove(AppPaths::INDEX_HTML);
-          indexHtmlRevision = indexHtmlRevision + 1;
-        } else if (currentUploadTargetPath == AppPaths::INDEX_HTML) {
-          LittleFS.remove(AppPaths::INDEX_HTML_GZ);
-          indexHtmlRevision = indexHtmlRevision + 1;
-        } else if (currentUploadTargetPath == AppPaths::SETUP_HTML_GZ) {
-          LittleFS.remove(AppPaths::SETUP_HTML);
-          indexHtmlRevision = indexHtmlRevision + 1;
-        } else if (currentUploadTargetPath == AppPaths::SETUP_HTML) {
-          LittleFS.remove(AppPaths::SETUP_HTML_GZ);
+        if (currentUploadTargetPath == AppPaths::INDEX_HTML ||
+            currentUploadTargetPath == AppPaths::SETUP_HTML) {
           indexHtmlRevision = indexHtmlRevision + 1;
         } else if (currentUploadTargetPath == AppPaths::GUI_VERSION_JSON) {
           loadGuiVersionLocked();
@@ -168,11 +161,13 @@ void handleFileUpload() {
         } else if (currentUploadTargetPath == AppPaths::THEMES_JSON) {
           loadDisplayThemeLocked();
           indexHtmlRevision = indexHtmlRevision + 1;
-        } else if (currentUploadTargetPath.endsWith(".js") || currentUploadTargetPath.endsWith(".css")) {
+        } else if (currentUploadTargetPath.endsWith(".js") || currentUploadTargetPath.endsWith(".css") ||
+                   currentUploadTargetPath.startsWith(AppPaths::DIR_PUBLIC)) {
           indexHtmlRevision = indexHtmlRevision + 1;
         }
-        if (currentUploadTargetPath.endsWith(".mp3") || currentUploadTargetPath.endsWith(".MP3") ||
-            currentUploadTargetPath.endsWith(".jpg") || currentUploadTargetPath.endsWith(".png")) {
+        if (currentUploadTargetPath.startsWith(AppPaths::DIR_LIBRARY) &&
+            (currentUploadTargetPath.endsWith(".mp3") || currentUploadTargetPath.endsWith(".MP3") ||
+             currentUploadTargetPath.endsWith(".jpg") || currentUploadTargetPath.endsWith(".png"))) {
           switchFolderLocked(currentFolder, false, false);
           saveFolderPlaylistLocked(currentFolder, trackList);
         }
@@ -200,6 +195,9 @@ void handleFileUpload() {
   }
 }
 
+/**
+ * @brief Handle ota.
+ */
 void handleOTA() {
   HTTPUpload& upload = server.upload();
 

@@ -7,28 +7,19 @@
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
  * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
+ * Changelog:
+ *   - 2026-12-01 (v2.1): Added Classic BT A2DP/AVRCP/GAP state machine, BDA cache, and BLE-only #else stubs.
  */
 #pragma once
 #include <Arduino.h>
 
-/** @brief Format a 6-byte Bluetooth Device Address as uppercase colon-separated hex. */
-String formatBda(const uint8_t bda[6]) {
-  char buf[18];
-  snprintf(buf, sizeof(buf), "%02X:%02X:%02X:%02X:%02X:%02X",
-           bda[0], bda[1], bda[2], bda[3], bda[4], bda[5]);
-  return String(buf);
-}
-
-bool parseBda(const String& s, uint8_t out[6]) {
-  unsigned int b[6];
-  if (sscanf(s.c_str(), "%2x:%2x:%2x:%2x:%2x:%2x", &b[0], &b[1], &b[2], &b[3], &b[4], &b[5]) != 6) {
-    return false;
-  }
-  for (int i = 0; i < 6; i++) out[i] = static_cast<uint8_t>(b[i]);
-  return true;
-}
-
 // Never nest btMutex and audioMutex
+/**
+ * @brief Lookup speaker bda safe.
+ * @param name Parameter for lookupSpeakerBdaSafe.
+ * @param outBda[6 Parameter for lookupSpeakerBdaSafe.
+ * @return Result from lookupSpeakerBdaSafe.
+ */
 bool lookupSpeakerBdaSafe(const String& name, uint8_t outBda[6]) {
   if (name.length() == 0) return false;
   if (btMutex && xSemaphoreTake(btMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
@@ -51,9 +42,15 @@ bool lookupSpeakerBdaSafe(const String& name, uint8_t outBda[6]) {
     }
     xSemaphoreGive(audioMutex);
   }
-  return savedStr.length() == 17 && parseBda(savedStr, outBda);
+  return savedStr.length() == 17 && parseMacAddress(savedStr, outBda);
 }
 
+/**
+ * @brief Append bt discovered safe.
+ * @param name Parameter for appendBtDiscoveredSafe.
+ * @param bda Parameter for appendBtDiscoveredSafe.
+ * @param rssi Parameter for appendBtDiscoveredSafe.
+ */
 void appendBtDiscoveredSafe(const String& name, const uint8_t* bda, int rssi) {
   if (!btMutex) return;
   if (xSemaphoreTake(btMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
@@ -89,6 +86,11 @@ void appendBtDiscoveredSafe(const String& name, const uint8_t* bda, int rssi) {
   }
 }
 
+/**
+ * @brief Matches priority speaker safe.
+ * @param devName Parameter for matchesPrioritySpeakerSafe.
+ * @return Result from matchesPrioritySpeakerSafe.
+ */
 bool matchesPrioritySpeakerSafe(const String& devName) {
   String explicitTarget = "";
   if (btMutex && xSemaphoreTake(btMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
@@ -114,6 +116,13 @@ bool matchesPrioritySpeakerSafe(const String& devName) {
 }
 
 #if HAS_CLASSIC_BT_A2DP
+/**
+ * @brief Extract gap device name.
+ * @param param Parameter for extractGapDeviceName.
+ * @param outName Parameter for extractGapDeviceName.
+ * @param outRssi Parameter for extractGapDeviceName.
+ * @return Result from extractGapDeviceName.
+ */
 bool extractGapDeviceName(esp_bt_gap_cb_param_t* param, String& outName, int& outRssi) {
   uint8_t* eir = nullptr;
   uint8_t* bdnameProp = nullptr;
@@ -159,6 +168,11 @@ bool extractGapDeviceName(esp_bt_gap_cb_param_t* param, String& outName, int& ou
   return outName.length() > 0;
 }
 
+/**
+ * @brief Bt gap callback.
+ * @param event Parameter for btGapCallback.
+ * @param param Parameter for btGapCallback.
+ */
 void btGapCallback(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t* param) {
   switch (event) {
     case ESP_BT_GAP_DISC_RES_EVT: {
@@ -180,7 +194,7 @@ void btGapCallback(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t* param) {
           pendingConnectReady = true;
           btConnPhase = BT_PHASE_INQUIRY_CONNECTING;
           Serial.printf("[BT-CONNECT] Inquiry matched '%s' (%s) â€â€ connecting...\n",
-                        devName.c_str(), formatBda(pendingConnectBda).c_str());
+                        devName.c_str(), formatMacAddress(pendingConnectBda).c_str());
       #if HAS_CLASSIC_BT_A2DP
     esp_bt_gap_cancel_discovery();
 #endif
@@ -202,13 +216,13 @@ void btGapCallback(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t* param) {
       Serial.printf("[BT-GAP] ACL conn cmpl: stat=0x%02x handle=%u (%s)\n",
                     static_cast<unsigned>(param->acl_conn_cmpl_stat.stat),
                     static_cast<unsigned>(param->acl_conn_cmpl_stat.handle),
-                    formatBda(param->acl_conn_cmpl_stat.bda).c_str());
+                    formatMacAddress(param->acl_conn_cmpl_stat.bda).c_str());
       break;
     }
     case ESP_BT_GAP_ENC_CHG_EVT: {
       Serial.printf("[BT-GAP] Encryption mode=%u (%s)\n",
                     static_cast<unsigned>(param->enc_chg.enc_mode),
-                    formatBda(param->enc_chg.bda).c_str());
+                    formatMacAddress(param->enc_chg.bda).c_str());
       break;
     }
     case ESP_BT_GAP_KEY_NOTIF_EVT: {
@@ -230,7 +244,7 @@ void btGapCallback(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t* param) {
     case ESP_BT_GAP_REMOVE_BOND_DEV_COMPLETE_EVT: {
       Serial.printf("[BT-GAP] Remove bond status=%d (%s)\n",
                     static_cast<int>(param->remove_bond_dev_cmpl.status),
-                    formatBda(param->remove_bond_dev_cmpl.bda).c_str());
+                    formatMacAddress(param->remove_bond_dev_cmpl.bda).c_str());
       break;
     }
     case ESP_BT_GAP_CFM_REQ_EVT: {
@@ -259,7 +273,7 @@ void btGapCallback(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t* param) {
       Serial.printf("[BT-GAP] ACL disconnected (reason=0x%02x handle=%u %s)\n",
                     static_cast<unsigned>(param->acl_disconn_cmpl_stat.reason),
                     static_cast<unsigned>(param->acl_disconn_cmpl_stat.handle),
-                    formatBda(param->acl_disconn_cmpl_stat.bda).c_str());
+                    formatMacAddress(param->acl_disconn_cmpl_stat.bda).c_str());
       isBtConnected = false;
       isBtAudioStarted = false;
       hasConnectedPeerBda = false;
@@ -270,14 +284,24 @@ void btGapCallback(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t* param) {
   }
 }
 
+/**
+ * @brief Bt avrc ct callback.
+ * @param event Parameter for btAvrcCtCallback.
+ * @param param Parameter for btAvrcCtCallback.
+ */
 void btAvrcCtCallback(esp_avrc_ct_cb_event_t event, esp_avrc_ct_cb_param_t* param) {
   if (event == ESP_AVRC_CT_CONNECTION_STATE_EVT) {
     Serial.printf("[BT-AVRC] CT conn=%d (%s)\n",
                   param->conn_stat.connected ? 1 : 0,
-                  formatBda(param->conn_stat.remote_bda).c_str());
+                  formatMacAddress(param->conn_stat.remote_bda).c_str());
   }
 }
 
+/**
+ * @brief Bt a2d callback.
+ * @param event Parameter for btA2dCallback.
+ * @param param Parameter for btA2dCallback.
+ */
 void btA2dCallback(esp_a2d_cb_event_t event, esp_a2d_cb_param_t* param) {
   switch (event) {
     case ESP_A2D_CONNECTION_STATE_EVT: {
@@ -286,7 +310,7 @@ void btA2dCallback(esp_a2d_cb_event_t event, esp_a2d_cb_param_t* param) {
       const char* label = (st >= 0 && st <= 3) ? kStates[st] : "UNKNOWN";
       Serial.printf("[BT-A2DP] Conn state: %s (%s disc_rsn=%d mtu=%u)\n",
                     label,
-                    formatBda(param->conn_stat.remote_bda).c_str(),
+                    formatMacAddress(param->conn_stat.remote_bda).c_str(),
                     static_cast<int>(param->conn_stat.disc_rsn),
                     static_cast<unsigned>(param->conn_stat.audio_mtu));
       if (st == ESP_A2D_CONNECTION_STATE_CONNECTED) {
@@ -336,6 +360,9 @@ void btA2dCallback(esp_a2d_cb_event_t event, esp_a2d_cb_param_t* param) {
   }
 }
 
+/**
+ * @brief Init bluetooth stack.
+ */
 void initBluetoothStack() {
   if (btInitialized) return;
 
@@ -399,7 +426,7 @@ void initBluetoothStack() {
       esp_bd_addr_t bonds[8];
       if (esp_bt_gap_get_bond_device_list(&count, bonds) == ESP_OK) {
         for (int i = 0; i < count; i++) {
-          Serial.printf("[BT]   Bond[%d]: %s\n", i, formatBda(bonds[i]).c_str());
+          Serial.printf("[BT]   Bond[%d]: %s\n", i, formatMacAddress(bonds[i]).c_str());
         }
       }
     }
@@ -409,6 +436,9 @@ void initBluetoothStack() {
   btInitialized = true;
 }
 
+/**
+ * @brief Start direct or inquiry step.
+ */
 void startDirectOrInquiryStep() {
   esp_bt_gap_cancel_discovery();
   pendingConnectReady = false;
@@ -422,7 +452,7 @@ void startDirectOrInquiryStep() {
     esp_coex_preference_set(ESP_COEX_PREFER_BT);
     esp_err_t err = esp_a2d_source_connect(btDirectBda);
     Serial.printf("[BT-CONNECT] Direct BDA connect (%s) returned %d\n",
-                  formatBda(btDirectBda).c_str(), err);
+                  formatMacAddress(btDirectBda).c_str(), err);
     if (err != ESP_OK) {
       esp_coex_preference_set(ESP_COEX_PREFER_BALANCE);
       btConnPhase = BT_PHASE_INQUIRY;
@@ -437,6 +467,10 @@ void startDirectOrInquiryStep() {
   }
 }
 
+/**
+ * @brief Trigger speaker attempt.
+ * @param name Parameter for triggerSpeakerAttempt.
+ */
 void triggerSpeakerAttempt(const String& name) {
   if (name.length() == 0) return;
   initBluetoothStack();
@@ -472,6 +506,12 @@ void triggerSpeakerAttempt(const String& name) {
   startDirectOrInquiryStep();
 }
 
+/**
+ * @brief Start speaker connect async.
+ * @param name Parameter for startSpeakerConnectAsync.
+ * @param persistOnSuccess Parameter for startSpeakerConnectAsync.
+ * @return Result from startSpeakerConnectAsync.
+ */
 bool startSpeakerConnectAsync(const String& name, bool persistOnSuccess) {
   if (name.length() == 0) return false;
   initBluetoothStack();
@@ -487,6 +527,10 @@ bool startSpeakerConnectAsync(const String& name, bool persistOnSuccess) {
   return true;
 }
 
+/**
+ * @brief Start priority connect async.
+ * @return Result from startPriorityConnectAsync.
+ */
 bool startPriorityConnectAsync() {
   if (isBtConnected) {
     return true;
@@ -515,6 +559,9 @@ bool startPriorityConnectAsync() {
   return true;
 }
 #else
+/**
+ * @brief Init bluetooth stack.
+ */
 void initBluetoothStack() {
   if (btInitialized) return;
   btA2dpActive = false;
@@ -542,18 +589,32 @@ void initBluetoothStack() {
   btInitialized = true;
 }
 
+/**
+ * @brief Start speaker connect async.
+ * @param name Parameter for startSpeakerConnectAsync.
+ * @param persistOnSuccess Parameter for startSpeakerConnectAsync.
+ * @return Result from startSpeakerConnectAsync.
+ */
 inline bool startSpeakerConnectAsync(const String& name, bool persistOnSuccess = true) {
   (void)name;
   (void)persistOnSuccess;
   return false;
 }
 
+/**
+ * @brief Start priority connect async.
+ * @return Result from startPriorityConnectAsync.
+ */
 inline bool startPriorityConnectAsync() {
   return false;
 }
 #endif
 
 // Launch alarm audio immediately (Caller must hold audioMutex)
+/**
+ * @brief Launch alarm locked (caller must hold audioMutex).
+ * @param al Parameter for launchAlarmLocked.
+ */
 void launchAlarmLocked(const AlarmItem& al) {
   lastWarningMsg = "";
   activePlaylistMode = false;
@@ -577,6 +638,9 @@ void launchAlarmLocked(const AlarmItem& al) {
 }
 
 #if HAS_CLASSIC_BT_A2DP
+/**
+ * @brief Process bluetooth connection.
+ */
 void processBluetoothConnection() {
   if (isBtConnected && !isBtAudioStarted && (millis() - lastMediaCheckMs >= 3000)) {
     lastMediaCheckMs = millis();
@@ -608,7 +672,7 @@ void processBluetoothConnection() {
         if (btConnectPersistOnSuccess) configDirty = true;
       }
       if (hasConnectedPeerBda) {
-        String bdaStr = formatBda(connectedPeerBda);
+        String bdaStr = formatMacAddress(connectedPeerBda);
         if (config.bt_bdas[activeName] != bdaStr) {
           config.bt_bdas[activeName] = bdaStr;
           configDirty = true;
@@ -658,7 +722,7 @@ void processBluetoothConnection() {
     esp_coex_preference_set(ESP_COEX_PREFER_BT);
     esp_err_t err = esp_a2d_source_connect(pendingConnectBda);
     btConnectAttemptStartMs = millis();
-    Serial.printf("[BT-CONNECT] Dialing %s (err=%d)\n", formatBda(pendingConnectBda).c_str(), err);
+    Serial.printf("[BT-CONNECT] Dialing %s (err=%d)\n", formatMacAddress(pendingConnectBda).c_str(), err);
     return;
   }
 
@@ -670,7 +734,7 @@ void processBluetoothConnection() {
       memcpy(pendingConnectBda, lastDialedBda, 6);
       btDiscoveryStoppedMs = millis();
       btConnectReadyToDial = true;
-      Serial.printf("[BT-CONNECT] Cleared bond & retrying once for %s\n", formatBda(lastDialedBda).c_str());
+      Serial.printf("[BT-CONNECT] Cleared bond & retrying once for %s\n", formatMacAddress(lastDialedBda).c_str());
       return;
     }
     if (btConnPhase == BT_PHASE_DIRECT_PAGE) {
@@ -736,6 +800,9 @@ void processBluetoothConnection() {
   }
 }
 
+/**
+ * @brief Start bt scan async.
+ */
 void startBtScanAsync() {
   initBluetoothStack();
   if (!btA2dpActive) {
@@ -795,6 +862,9 @@ void startBtScanAsync() {
   }
 }
 
+/**
+ * @brief Process bluetooth scan.
+ */
 void processBluetoothScan() {
   bool shouldStop = false;
   if (btMutex && xSemaphoreTake(btMutex, pdMS_TO_TICKS(10)) == pdTRUE) {
@@ -812,7 +882,16 @@ void processBluetoothScan() {
   }
 }
 #else
+/**
+ * @brief Process bluetooth connection.
+ */
 inline void processBluetoothConnection() {}
+/**
+ * @brief Start bt scan async.
+ */
 inline void startBtScanAsync() {}
+/**
+ * @brief Process bluetooth scan.
+ */
 inline void processBluetoothScan() {}
 #endif

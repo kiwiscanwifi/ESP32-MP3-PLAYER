@@ -7,6 +7,8 @@
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
  * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
+ * Changelog:
+ *   - 2026-12-01 (v2.1): Added SD-first /logs/<cat>.log rotation with 16 KB LittleFS fallback.
  */
 #pragma once
 #include <Arduino.h>
@@ -46,6 +48,9 @@ void refreshSdStatsLocked() {
 #endif
 }
 
+/**
+ * @brief Init sd storage.
+ */
 void initSdStorage() {
 #if HAS_SD_CARD
   {
@@ -65,6 +70,11 @@ void initSdStorage() {
 #endif
 }
 
+/**
+ * @brief Log level rank.
+ * @param lvl Parameter for logLevelRank.
+ * @return Result from logLevelRank.
+ */
 int logLevelRank(const String& lvl) {
   if (lvl == "debug") return 3;
   if (lvl == "info")  return 2;
@@ -72,6 +82,12 @@ int logLevelRank(const String& lvl) {
   return 0; // "none"
 }
 
+/**
+ * @brief Should log event locked (caller must hold audioMutex).
+ * @param category Parameter for shouldLogEventLocked.
+ * @param level Parameter for shouldLogEventLocked.
+ * @return Result from shouldLogEventLocked.
+ */
 bool shouldLogEventLocked(const char* category, const char* level) {
   if (!config.logging_enabled) return false;
   int msgRank = logLevelRank(String(level));
@@ -83,6 +99,12 @@ bool shouldLogEventLocked(const char* category, const char* level) {
   return msgRank <= logLevelRank(cfgLvl);
 }
 
+/**
+ * @brief Rotate log file if needed.
+ * @param fsObj Parameter for rotateLogFileIfNeeded.
+ * @param path Parameter for rotateLogFileIfNeeded.
+ * @param maxBytes Parameter for rotateLogFileIfNeeded.
+ */
 void rotateLogFileIfNeeded(fs::FS& fsObj, const char* path, size_t maxBytes) {
   File f = fsObj.open(path, "r");
   if (!f) return;
@@ -111,6 +133,12 @@ void rotateLogFileIfNeeded(fs::FS& fsObj, const char* path, size_t maxBytes) {
   }
 }
 
+/**
+ * @brief Diag log.
+ * @param category Parameter for diagLog.
+ * @param level Parameter for diagLog.
+ * @param msg Parameter for diagLog.
+ */
 void diagLog(const char* category, const char* level, const char* msg) {
   if (!category || !level || !msg) return;
   xSemaphoreTake(audioMutex, portMAX_DELAY);
@@ -152,6 +180,14 @@ void diagLog(const char* category, const char* level, const char* msg) {
   }
 }
 
+/**
+ * @brief Read log tail lines.
+ * @param fsObj Parameter for readLogTailLines.
+ * @param path Parameter for readLogTailLines.
+ * @param maxLines Parameter for readLogTailLines.
+ * @param outLines Parameter for readLogTailLines.
+ * @param outSizeBytes Parameter for readLogTailLines.
+ */
 void readLogTailLines(fs::FS& fsObj, const char* path, int maxLines, std::vector<String>& outLines, size_t& outSizeBytes) {
   File f = fsObj.open(path, "r");
   if (!f) return;

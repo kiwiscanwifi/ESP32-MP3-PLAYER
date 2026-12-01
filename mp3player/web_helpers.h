@@ -7,6 +7,8 @@
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
  * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
+ * Changelog:
+ *   - 2026-12-01 (v2.1): Added X-Admin-Pin enforcement (requireAdminPin), parseJsonBody(), and unified streamFdToClient().
  */
 #pragma once
 #include <Arduino.h>
@@ -23,16 +25,29 @@ inline void sendJson(int code, const String& json) {
   server.send(code, "application/json; charset=utf-8", json);
 }
 
+/**
+ * @brief Send json doc.
+ * @param code Parameter for sendJsonDoc.
+ * @param doc Parameter for sendJsonDoc.
+ */
 inline void sendJsonDoc(int code, const JsonDocument& doc) {
   String json;
   serializeJson(doc, json);
   sendJson(code, json);
 }
 
+/**
+ * @brief Send json ok.
+ */
 inline void sendJsonOk() {
   sendJson(200, "{\"ok\":true}");
 }
 
+/**
+ * @brief Send json err.
+ * @param code Parameter for sendJsonErr.
+ * @param msg Parameter for sendJsonErr.
+ */
 inline void sendJsonErr(int code, const char* msg) {
   JsonDocument doc;
   doc["ok"]    = false;
@@ -40,12 +55,22 @@ inline void sendJsonErr(int code, const char* msg) {
   sendJsonDoc(code, doc);
 }
 
+/**
+ * @brief Send text.
+ * @param code Parameter for sendText.
+ * @param text Parameter for sendText.
+ */
 inline void sendText(int code, const String& text) {
   httpTxBytes = httpTxBytes + static_cast<uint32_t>(text.length());
   server.client().setNoDelay(true);
   server.send(code, "text/plain; charset=utf-8", text);
 }
 
+/**
+ * @brief Parse json body.
+ * @param doc Parameter for parseJsonBody.
+ * @return Result from parseJsonBody.
+ */
 inline bool parseJsonBody(JsonDocument& doc) {
   if (!server.hasArg("plain")) {
     sendJsonErr(400, "Missing JSON body");
@@ -60,6 +85,10 @@ inline bool parseJsonBody(JsonDocument& doc) {
 
 // Server-side Admin PIN check (used when config.admin_pin is configured).
 // Accepts X-Admin-Pin header or ?pin= query param; sends 403 JSON on mismatch.
+/**
+ * @brief Check admin pin value.
+ * @return Result from checkAdminPinValue.
+ */
 inline bool checkAdminPinValue() {
   ScopedLock lk(audioMutex);
   if (config.admin_pin.length() == 0) return true;
@@ -69,6 +98,10 @@ inline bool checkAdminPinValue() {
   return supplied == config.admin_pin;
 }
 
+/**
+ * @brief Require admin pin.
+ * @return Result from requireAdminPin.
+ */
 inline bool requireAdminPin() {
   if (checkAdminPinValue()) return true;
   sendJsonErr(403, tr(STR_ERR_INVALID_PIN));

@@ -7,6 +7,8 @@
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
  * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
+ * Changelog:
+ *   - 2026-12-01 (v2.1): Added Bluedroid BLE GATTC HID & Battery service host mapped to executePlayerAction().
  */
 #pragma once
 #include <Arduino.h>
@@ -15,6 +17,10 @@
 #include "esp_gattc_api.h"
 #include "esp_bt_defs.h"
 
+/**
+ * @brief Execute player action.
+ * @param act Parameter for executePlayerAction.
+ */
 void executePlayerAction(const String& act);
 
 static esp_gatt_if_t bleGattcIf = ESP_GATT_IF_NONE;
@@ -33,22 +39,10 @@ static portMUX_TYPE bleActionMux = portMUX_INITIALIZER_UNLOCKED;
 static String pendingGamepadAction = "";
 static uint8_t prevHidBtns[4] = {0};
 
-inline String formatBleMac(const esp_bd_addr_t bda) {
-  char buf[18];
-  snprintf(buf, sizeof(buf), "%02X:%02X:%02X:%02X:%02X:%02X",
-           bda[0], bda[1], bda[2], bda[3], bda[4], bda[5]);
-  return String(buf);
-}
-
-inline bool parseBleMac(const String& s, esp_bd_addr_t out) {
-  if (s.length() != 17) return false;
-  unsigned int b[6];
-  if (sscanf(s.c_str(), "%02x:%02x:%02x:%02x:%02x:%02x",
-             &b[0], &b[1], &b[2], &b[3], &b[4], &b[5]) != 6) return false;
-  for (int i = 0; i < 6; i++) out[i] = static_cast<uint8_t>(b[i]);
-  return true;
-}
-
+/**
+ * @brief Queue gamepad btn action.
+ * @param btnId Parameter for queueGamepadBtnAction.
+ */
 inline void queueGamepadBtnAction(const char* btnId) {
   if (!btnId) return;
   gamepadState.lastButton = String(btnId);
@@ -60,6 +54,12 @@ inline void queueGamepadBtnAction(const char* btnId) {
   }
 }
 
+/**
+ * @brief Adv has hid service.
+ * @param adv Parameter for advHasHidService.
+ * @param advLen Parameter for advHasHidService.
+ * @return Result from advHasHidService.
+ */
 inline bool advHasHidService(const uint8_t* adv, uint8_t advLen) {
   uint8_t idx = 0;
   while (idx + 1 < advLen) {
@@ -77,6 +77,12 @@ inline bool advHasHidService(const uint8_t* adv, uint8_t advLen) {
   return false;
 }
 
+/**
+ * @brief Extract ble adv name.
+ * @param adv Parameter for extractBleAdvName.
+ * @param advLen Parameter for extractBleAdvName.
+ * @return Result from extractBleAdvName.
+ */
 inline String extractBleAdvName(const uint8_t* adv, uint8_t advLen) {
   uint8_t len = 0;
   const uint8_t* namePtr = esp_ble_resolve_adv_data(const_cast<uint8_t*>(adv), ESP_BLE_AD_TYPE_NAME_CMPL, &len);
@@ -89,12 +95,17 @@ inline String extractBleAdvName(const uint8_t* adv, uint8_t advLen) {
   return s;
 }
 
+/**
+ * @brief Ble gap callback.
+ * @param event Parameter for bleGapCallback.
+ * @param param Parameter for bleGapCallback.
+ */
 inline void bleGapCallback(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param_t* param) {
   if (!bleActive) return;
   switch (event) {
     case ESP_GAP_BLE_SCAN_RESULT_EVT: {
       if (param->scan_rst.search_evt == ESP_GAP_SEARCH_INQ_RES_EVT) {
-        String mac = formatBleMac(param->scan_rst.bda);
+        String mac = formatMacAddress(param->scan_rst.bda);
         bool macMatch = (config.ble_gamepad_mac.length() == 17 && mac.equalsIgnoreCase(config.ble_gamepad_mac));
         bool hidMatch = advHasHidService(param->scan_rst.ble_adv, param->scan_rst.adv_data_len);
         if ((macMatch || (gamepadState.scanning && hidMatch)) && !bleHasConn && !blePendingConnect) {
@@ -122,6 +133,12 @@ inline void bleGapCallback(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param_t*
   }
 }
 
+/**
+ * @brief Ble gattc callback.
+ * @param event Parameter for bleGattcCallback.
+ * @param gattcIf Parameter for bleGattcCallback.
+ * @param param Parameter for bleGattcCallback.
+ */
 inline void bleGattcCallback(esp_gattc_cb_event_t event, esp_gatt_if_t gattcIf, esp_ble_gattc_cb_param_t* param) {
   if (!bleActive) return;
   switch (event) {
@@ -135,7 +152,7 @@ inline void bleGattcCallback(esp_gattc_cb_event_t event, esp_gatt_if_t gattcIf, 
         bleHasConn = true;
         memcpy(bleRemoteBda, param->open.remote_bda, 6);
         gamepadState.connected = true;
-        gamepadState.mac = formatBleMac(bleRemoteBda);
+        gamepadState.mac = formatMacAddress(bleRemoteBda);
         gamepadState.name = bleTargetName.length() > 0 ? bleTargetName : "BLE Controller";
         config.ble_gamepad_mac = gamepadState.mac;
         bleHidStartHandle = bleHidEndHandle = 0;
@@ -241,6 +258,10 @@ inline void bleGattcCallback(esp_gattc_cb_event_t event, esp_gatt_if_t gattcIf, 
   }
 }
 
+/**
+ * @brief Ble gamepad start scan.
+ * @param durationSec Parameter for bleGamepadStartScan.
+ */
 inline void bleGamepadStartScan(uint32_t durationSec = 5) {
   if (!bleActive) return;
   gamepadState.scanning = true;
@@ -257,6 +278,9 @@ inline void bleGamepadStartScan(uint32_t durationSec = 5) {
   esp_ble_gap_start_scanning(durationSec);
 }
 
+/**
+ * @brief Ble gamepad disconnect and forget.
+ */
 inline void bleGamepadDisconnectAndForget() {
   if (bleActive && bleHasConn && bleGattcIf != ESP_GATT_IF_NONE) {
     esp_ble_gattc_close(bleGattcIf, bleConnId);
@@ -265,6 +289,9 @@ inline void bleGamepadDisconnectAndForget() {
   blePendingConnect = false;
 }
 
+/**
+ * @brief Ble gamepad init.
+ */
 inline void bleGamepadInit() {
   if (!bleActive) return;
   esp_ble_gap_register_callback(bleGapCallback);
@@ -287,6 +314,9 @@ inline void bleGamepadInit() {
   }
 }
 
+/**
+ * @brief Ble gamepad dispatch pending.
+ */
 inline void bleGamepadDispatchPending() {
   String act;
   portENTER_CRITICAL(&bleActionMux);
@@ -300,8 +330,21 @@ inline void bleGamepadDispatchPending() {
   }
 }
 #else
+/**
+ * @brief Ble gamepad start scan.
+ * @param durationSec Parameter for bleGamepadStartScan.
+ */
 inline void bleGamepadStartScan(uint32_t durationSec = 5) { (void)durationSec; }
+/**
+ * @brief Ble gamepad disconnect and forget.
+ */
 inline void bleGamepadDisconnectAndForget() {}
+/**
+ * @brief Ble gamepad init.
+ */
 inline void bleGamepadInit() {}
+/**
+ * @brief Ble gamepad dispatch pending.
+ */
 inline void bleGamepadDispatchPending() {}
 #endif

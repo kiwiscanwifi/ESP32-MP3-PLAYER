@@ -7,6 +7,8 @@
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
  * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
+ * Changelog:
+ *   - 2026-12-01 (v2.1): Moved config persistence to /config/config.json, added custom display_theme ID support, auto-created /config.
  */
 #pragma once
 #include <Arduino.h>
@@ -29,11 +31,11 @@ struct AppConfig {
   bool mdns_enabled             = false;
   String mdns_name              = "mp3";
   bool dhcp_enabled             = false;
-  String static_ip              = "192.168.0.68";
-  String gateway                = "192.168.0.1";
-  String subnet                 = "255.255.255.0";
-  String dns_server             = "192.168.0.1";
-  String ntp_server             = "192.168.0.1";
+  String static_ip              = NetDefaults::WIFI_STATIC_IP;
+  String gateway                = NetDefaults::GATEWAY;
+  String subnet                 = NetDefaults::SUBNET;
+  String dns_server             = NetDefaults::DNS_SERVER;
+  String ntp_server             = NetDefaults::NTP_SERVER;
   String bt_speaker             = "Ryobi P760";
   std::vector<String> bt_speakers = {"Ryobi P760", "Mark's JBL LIVE770NC"};
   std::map<String, String> bt_bdas;
@@ -64,10 +66,10 @@ struct AppConfig {
   String network_priority       = "ethernet_first"; // "ethernet_first" | "wifi_first" | "auto"
   bool eth_disable_wifi         = false;
   bool eth_dhcp_enabled         = true;
-  String eth_static_ip          = "192.168.0.69";
-  String eth_subnet             = "255.255.255.0";
-  String eth_gateway            = "192.168.0.1";
-  String eth_dns_server         = "192.168.0.1";
+  String eth_static_ip          = NetDefaults::ETH_STATIC_IP;
+  String eth_subnet             = NetDefaults::SUBNET;
+  String eth_gateway            = NetDefaults::GATEWAY;
+  String eth_dns_server         = NetDefaults::DNS_SERVER;
   // SD-Card / Rotated Diagnostic Logging
   bool logging_enabled          = true;
   String logging_storage        = "sd";

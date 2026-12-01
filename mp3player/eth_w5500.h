@@ -7,32 +7,32 @@
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
  * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
+ * Changelog:
+ *   - 2026-12-01 (v2.1): Added native ESP-IDF W5500 Ethernet driver and configurable ethernet_first/wifi_first route priority.
+ *   - 2026-12-01 (v2.2): Moved applyDefaultRoutePriority() and mDNS helpers to network_common.h.
  */
 #pragma once
 #include <Arduino.h>
 #include <ETH.h>
 #include <Network.h>
 
+/**
+ * @brief Diag log.
+ * @param category Parameter for diagLog.
+ * @param level Parameter for diagLog.
+ * @param msg Parameter for diagLog.
+ */
 void diagLog(const char* category, const char* level, const char* msg);
-void startMdnsIfEnabled();
 
 static bool ethDriverStarted = false;
 static bool ethEventRegistered = false;
 
-inline void applyDefaultRoutePriority() {
-  if (ethConnected && config.network_priority != "wifi_first") {
-    if (ETH.netif()) esp_netif_set_default_netif(ETH.netif());
-    strlcpy(currentIpStr, ethIpStr, sizeof(currentIpStr));
-  } else if (wifiHasIp && staNetif) {
-    esp_netif_set_default_netif(staNetif);
-    strlcpy(currentIpStr, wifiIpStr, sizeof(currentIpStr));
-  } else if (ethConnected && ETH.netif()) {
-    esp_netif_set_default_netif(ETH.netif());
-    strlcpy(currentIpStr, ethIpStr, sizeof(currentIpStr));
-  }
-}
-
 #if HAS_ETHERNET_W5500
+/**
+ * @brief Eth w5500 event handler.
+ * @param event Parameter for ethW5500EventHandler.
+ * @param info Parameter for ethW5500EventHandler.
+ */
 inline void ethW5500EventHandler(arduino_event_id_t event, arduino_event_info_t info) {
   (void)info;
   switch (event) {
@@ -85,6 +85,9 @@ inline void ethW5500EventHandler(arduino_event_id_t event, arduino_event_info_t 
   }
 }
 
+/**
+ * @brief Init ethernet w5500.
+ */
 inline void initEthernetW5500() {
   if (ethDriverStarted) return;
 
@@ -116,10 +119,10 @@ inline void initEthernetW5500() {
 
   if (!config.eth_dhcp_enabled) {
     IPAddress ip, gw, sn, dns;
-    if (!ip.fromString(config.eth_static_ip)) ip.fromString("192.168.0.69");
-    if (!gw.fromString(config.eth_gateway))   gw.fromString("192.168.0.1");
-    if (!sn.fromString(config.eth_subnet))    sn.fromString("255.255.255.0");
-    if (!dns.fromString(config.eth_dns_server)) dns.fromString("192.168.0.1");
+    if (!ip.fromString(config.eth_static_ip))   ip.fromString(NetDefaults::ETH_STATIC_IP);
+    if (!gw.fromString(config.eth_gateway))     gw.fromString(NetDefaults::GATEWAY);
+    if (!sn.fromString(config.eth_subnet))      sn.fromString(NetDefaults::SUBNET);
+    if (!dns.fromString(config.eth_dns_server)) dns.fromString(NetDefaults::DNS_SERVER);
     ETH.config(ip, gw, sn, dns);
   }
 
@@ -134,5 +137,8 @@ inline void initEthernetW5500() {
   }
 }
 #else
+/**
+ * @brief Init ethernet w5500.
+ */
 inline void initEthernetW5500() {}
 #endif

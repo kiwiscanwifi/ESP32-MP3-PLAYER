@@ -7,6 +7,8 @@
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
  * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
+ * Changelog:
+ *   - 2026-12-01 (v2.1): Added CoreS3/Core2 I2S TX driver, live stereo peak metering, and clean DMA clear.
  */
 #pragma once
 #include <Arduino.h>
@@ -18,6 +20,10 @@ static i2s_chan_handle_t i2sTxChan = nullptr;
 volatile uint16_t audioPeakL = 0;
 volatile uint16_t audioPeakR = 0;
 
+/**
+ * @brief I2s set amp enabled.
+ * @param en Parameter for i2sSetAmpEnabled.
+ */
 inline void i2sSetAmpEnabled(bool en) {
   // Core2 AWS: NS4168 speaker amp via AXP PMIC SPK_EN; CoreS3: AW88298 via M5.Speaker/PMIC
 #if HAS_BATTERY_PMIC
@@ -26,6 +32,10 @@ inline void i2sSetAmpEnabled(bool en) {
   (void)en;
 }
 
+/**
+ * @brief Init i2s audio.
+ * @return Result from initI2sAudio.
+ */
 inline bool initI2sAudio() {
   if (i2sTxChan) {
     i2sOutputReady = true;
@@ -99,6 +109,9 @@ inline bool initI2sAudio() {
   return true;
 }
 
+/**
+ * @brief Deinit i2s audio.
+ */
 inline void deinitI2sAudio() {
   i2sOutputReady = false;
   if (es8388Detected) {
@@ -112,12 +125,20 @@ inline void deinitI2sAudio() {
   }
 }
 
+/**
+ * @brief I2s write pcm.
+ * @param data Parameter for i2sWritePcm.
+ * @param len Parameter for i2sWritePcm.
+ */
 inline void i2sWritePcm(const uint8_t* data, size_t len) {
   if (!i2sOutputReady || !i2sTxChan || !data || len == 0) return;
   size_t written = 0;
   i2s_channel_write(i2sTxChan, data, len, &written, pdMS_TO_TICKS(50));
 }
 
+/**
+ * @brief I2s clear dma.
+ */
 inline void i2sClearDma() {
   if (!i2sOutputReady || !i2sTxChan) return;
   static const uint8_t zeros[256] = {0};
@@ -125,6 +146,9 @@ inline void i2sClearDma() {
   i2s_channel_write(i2sTxChan, zeros, sizeof(zeros), &written, pdMS_TO_TICKS(20));
 }
 
+/**
+ * @brief Apply audio output config.
+ */
 inline void applyAudioOutputConfig() {
   if (config.audio_output == "i2s" || config.audio_output == "es8388" || config.audio_output == "auto") {
     initI2sAudio();
@@ -135,10 +159,32 @@ inline void applyAudioOutputConfig() {
 #else
 volatile uint16_t audioPeakL = 0;
 volatile uint16_t audioPeakR = 0;
+/**
+ * @brief I2s set amp enabled.
+ * @param en Parameter for i2sSetAmpEnabled.
+ */
 inline void i2sSetAmpEnabled(bool en) { (void)en; }
+/**
+ * @brief Init i2s audio.
+ * @return Result from initI2sAudio.
+ */
 inline bool initI2sAudio() { return false; }
+/**
+ * @brief Deinit i2s audio.
+ */
 inline void deinitI2sAudio() {}
+/**
+ * @brief I2s write pcm.
+ * @param data Parameter for i2sWritePcm.
+ * @param len Parameter for i2sWritePcm.
+ */
 inline void i2sWritePcm(const uint8_t* data, size_t len) { (void)data; (void)len; }
+/**
+ * @brief I2s clear dma.
+ */
 inline void i2sClearDma() {}
+/**
+ * @brief Apply audio output config.
+ */
 inline void applyAudioOutputConfig() {}
 #endif

@@ -7,6 +7,8 @@
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
  * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
+ * Changelog:
+ *   - 2026-12-01 (v2.1): Added lock-free SPSC PCM ring, linear resampler, HTTP/HTTPS stream opener, and decodeOneMp3FrameLocked().
  */
 #pragma once
 #include <Arduino.h>
@@ -18,18 +20,28 @@ inline uint32_t pcmRingAvailable() {
   return (head >= tail) ? (head - tail) : (static_cast<uint32_t>(PCM_RING_SIZE) - tail + head);
 }
 
+/**
+ * @brief Pcm ring free.
+ * @return Result from pcmRingFree.
+ */
 inline uint32_t pcmRingFree() {
   uint32_t avail = pcmRingAvailable();
   constexpr uint32_t maxUsed = static_cast<uint32_t>(PCM_RING_SIZE - 4);
   return (avail < maxUsed) ? (maxUsed - avail) : 0;
 }
 
+/**
+ * @brief Pcm ring clear.
+ */
 inline void pcmRingClear() {
   pcmRingTail = pcmRingHead;
   pcmPrimed = false;
   pcmMidTrackRecovery = false;
 }
 
+/**
+ * @brief Apply bt coex state.
+ */
 void applyBtCoexState() {
 #if HAS_CLASSIC_BT_A2DP
   if (isPlaying && isBtConnected && isBtAudioStarted && btPreferCoex) {
@@ -44,6 +56,12 @@ void applyBtCoexState() {
 }
 
 // --- Native Bluedroid A2DP Data Callback (Core 0 BT task â€â€ MUST NEVER BLOCK OR LOCK MUTEX) ---
+/**
+ * @brief A2dp data callback.
+ * @param data Parameter for a2dpDataCallback.
+ * @param len Parameter for a2dpDataCallback.
+ * @return Result from a2dpDataCallback.
+ */
 int32_t a2dpDataCallback(uint8_t* data, int32_t len) {
   if (len < 0) {
     pcmRingClear();
@@ -152,6 +170,10 @@ void pushPcmBytesToRing(const uint8_t* src, size_t byteLen) {
   }
 }
 
+/**
+ * @brief Is audio sink ready.
+ * @return Result from isAudioSinkReady.
+ */
 inline bool isAudioSinkReady() {
 #if HAS_CLASSIC_BT_A2DP
   if (config.audio_output == "i2s" || config.audio_output == "es8388") return i2sOutputReady;
@@ -162,6 +184,11 @@ inline bool isAudioSinkReady() {
 #endif
 }
 
+/**
+ * @brief Push pcm to active sink.
+ * @param data Parameter for pushPcmToActiveSink.
+ * @param len Parameter for pushPcmToActiveSink.
+ */
 inline void pushPcmToActiveSink(const uint8_t* data, size_t len) {
 #if HAS_CLASSIC_BT_A2DP
   if (config.audio_output == "i2s" || config.audio_output == "es8388" ||
@@ -175,6 +202,13 @@ inline void pushPcmToActiveSink(const uint8_t* data, size_t len) {
 #endif
 }
 
+/**
+ * @brief Push mp3 pcm to a2 dp.
+ * @param info Parameter for pushMp3PcmToA2DP.
+ * @param pcm Parameter for pushMp3PcmToA2DP.
+ * @param nSamps Parameter for pushMp3PcmToA2DP.
+ * @param volPercent Parameter for pushMp3PcmToA2DP.
+ */
 void pushMp3PcmToA2DP(const MP3FrameInfo &info, short *pcm, int nSamps, int volPercent) {
   size_t len = static_cast<size_t>(nSamps);
   if (!isPlaying || !isAudioSinkReady() || isUploading || len == 0) {
@@ -281,6 +315,13 @@ void pushMp3PcmToA2DP(const MP3FrameInfo &info, short *pcm, int nSamps, int volP
   }
 }
 
+/**
+ * @brief On mp3 granule decoded.
+ * @param fi Parameter for onMp3GranuleDecoded.
+ * @param pcmBuf Parameter for onMp3GranuleDecoded.
+ * @param nSamps Parameter for onMp3GranuleDecoded.
+ * @param userCtx Parameter for onMp3GranuleDecoded.
+ */
 void onMp3GranuleDecoded(const MP3FrameInfo *fi, short *pcmBuf, int nSamps, void *userCtx) {
   (void)userCtx;
   if (fi && fi->bitrate > 0 && currentTrackBitrate == 0) {
@@ -311,6 +352,10 @@ void onMp3GranuleDecoded(const MP3FrameInfo *fi, short *pcmBuf, int nSamps, void
 }
 
 // Close POSIX fd / URL client & free Helix decoder + dynamic DRAM buffers on Core 0 (Caller holds audioMutex)
+/**
+ * @brief Close audio on core0 locked (caller must hold audioMutex).
+ * @param saveResumePos Parameter for closeAudioOnCore0Locked.
+ */
 void closeAudioOnCore0Locked(bool saveResumePos = false) {
   if (saveResumePos && !isUrlStream && currentAudioFd >= 0 && currentPlayingPath.length() > 0) {
     size_t unreadPos = (currentAudioPos > static_cast<size_t>(mp3BytesLeft))
@@ -355,6 +400,10 @@ void closeAudioOnCore0Locked(bool saveResumePos = false) {
 }
 
 // Open track via POSIX unbuffered fd & initialize Helix decoder on Core 0
+/**
+ * @brief Open track on core0 locked (caller must hold audioMutex).
+ * @param idx Parameter for openTrackOnCore0Locked.
+ */
 void openTrackOnCore0Locked(int idx) {
   bool resumeSameTrack = false;
   size_t resumeOffset = 0;
@@ -441,7 +490,7 @@ void openTrackOnCore0Locked(int idx) {
     }
   }
 
-  String vfsPath = String("/littlefs") + fullPath;
+  String vfsPath = toVfsPath(fullPath);
   currentAudioFd = ::open(vfsPath.c_str(), O_RDONLY);
   if (currentAudioFd < 0) {
     closeAudioOnCore0Locked(false);
@@ -509,6 +558,15 @@ void openTrackOnCore0Locked(int idx) {
   updateStatusLed();
 }
 
+/**
+ * @brief Parse http url parts.
+ * @param url Parameter for parseHttpUrlParts.
+ * @param isHttps Parameter for parseHttpUrlParts.
+ * @param host Parameter for parseHttpUrlParts.
+ * @param port Parameter for parseHttpUrlParts.
+ * @param path Parameter for parseHttpUrlParts.
+ * @return Result from parseHttpUrlParts.
+ */
 static bool parseHttpUrlParts(const String& url, bool& isHttps, String& host, uint16_t& port, String& path) {
   int prefixLen = 0;
   if (url.startsWith("https://")) {
@@ -539,6 +597,12 @@ static bool parseHttpUrlParts(const String& url, bool& isHttps, String& host, ui
 }
 
 // Shared HTTP/HTTPS Stream + Redirect Connector (used by Core 0 audio stream & /api/feed-proxy)
+/**
+ * @brief Cleanup stream clients.
+ * @param httpCli Parameter for cleanupStreamClients.
+ * @param httpsCli Parameter for cleanupStreamClients.
+ * @param activeCli Parameter for cleanupStreamClients.
+ */
 inline void cleanupStreamClients(NetworkClient& httpCli, NetworkClientSecure*& httpsCli, Client*& activeCli) {
   if (activeCli) { activeCli->stop(); activeCli = nullptr; }
   httpCli.stop();
@@ -686,6 +750,9 @@ bool openHttpOrHttpsStream(const String& startUrl,
 }
 
 // Open HTTP/HTTPS MP3 stream on Core 0 (Caller holds audioMutex)
+/**
+ * @brief Open url on core0 locked (caller must hold audioMutex).
+ */
 void openUrlOnCore0Locked() {
   String targetUrl = pendingUrlStr;
   String uType     = pendingUrlType;
@@ -775,9 +842,16 @@ void openUrlOnCore0Locked() {
   updateStatusLed();
 }
 
+/**
+ * @brief Play track locked (caller must hold audioMutex).
+ * @param idx Parameter for playTrackLocked.
+ */
 void playTrackLocked(int idx);
 
 // Core 1-safe stop request: signals Core 0 audioTask to close file & free decoder (Caller holds audioMutex)
+/**
+ * @brief Stop playback locked (caller must hold audioMutex).
+ */
 void stopPlaybackLocked() {
   isPlaying = false;
   audioPeakL = 0;
@@ -802,6 +876,10 @@ void waitAudioStoppedUnlocked(uint32_t timeoutMs = 250) {
   }
 }
 
+/**
+ * @brief Stop audio and wait unlocked.
+ * @param clearAlarm Parameter for stopAudioAndWaitUnlocked.
+ */
 void stopAudioAndWaitUnlocked(bool clearAlarm = true) {
   xSemaphoreTake(audioMutex, portMAX_DELAY);
   if (clearAlarm) cancelAlarmLocked();
@@ -811,6 +889,10 @@ void stopAudioAndWaitUnlocked(bool clearAlarm = true) {
   if (needWait) waitAudioStoppedUnlocked();
 }
 
+/**
+ * @brief Step folder locked (caller must hold audioMutex).
+ * @param delta Parameter for stepFolderLocked.
+ */
 void stepFolderLocked(int delta) {
   isAlarming = false;
   isFading   = false;
@@ -828,6 +910,9 @@ void stepFolderLocked(int delta) {
 }
 
 // Clamp currentIndex safely against trackList bounds (Caller must hold audioMutex)
+/**
+ * @brief Clamp current index locked (caller must hold audioMutex).
+ */
 void clampCurrentIndexLocked() {
   if (trackList.empty()) {
     currentIndex = 0;
@@ -848,6 +933,9 @@ void clampCurrentIndexLocked() {
 }
 
 // Cancel alarm and reset state (Caller must hold audioMutex)
+/**
+ * @brief Cancel alarm locked (caller must hold audioMutex).
+ */
 void cancelAlarmLocked() {
   isAlarming = false;
   isFading   = false;
@@ -855,9 +943,15 @@ void cancelAlarmLocked() {
 }
 
 // Persist config to LittleFS (Caller must hold audioMutex)
+/**
+ * @brief Save config locked (caller must hold audioMutex).
+ */
 void saveConfigLocked() { ConfigManager::save(config); }
 
 // Load config from LittleFS (Caller must hold audioMutex)
+/**
+ * @brief Load config locked (caller must hold audioMutex).
+ */
 void loadConfigLocked() {
   ConfigManager::load(config);
   i18nLoadLanguage(config.language);

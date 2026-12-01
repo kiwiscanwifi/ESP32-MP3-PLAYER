@@ -7,6 +7,8 @@
  * @author Mark Dyer <intelliservenz@gmail.com> (Blenheim, New Zealand)
  * @see https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER
  * Date: 2026-12-01 | License: MIT
+ * Changelog:
+ *   - 2026-12-01 (v2.1): Added 512 KB PSRAM stream ring buffer with zero-copy psramStreamPumpFromClient().
  */
 #pragma once
 #include <Arduino.h>
@@ -41,6 +43,9 @@ inline void initPsramStreamBuffer() {
   }
 }
 
+/**
+ * @brief Psram stream clear.
+ */
 inline void psramStreamClear() {
   psramStreamHead   = 0;
   psramStreamTail   = 0;
@@ -48,6 +53,10 @@ inline void psramStreamClear() {
   psramStreamOpenMs = millis();
 }
 
+/**
+ * @brief Psram stream available.
+ * @return Result from psramStreamAvailable.
+ */
 inline size_t psramStreamAvailable() {
   if (psramStreamCap == 0) return 0;
   uint32_t h = psramStreamHead;
@@ -55,6 +64,10 @@ inline size_t psramStreamAvailable() {
   return (h >= t) ? (h - t) : (psramStreamCap - t + h);
 }
 
+/**
+ * @brief Psram stream free.
+ * @return Result from psramStreamFree.
+ */
 inline size_t psramStreamFree() {
   if (psramStreamCap == 0) return 0;
   size_t avail = psramStreamAvailable();
@@ -62,6 +75,12 @@ inline size_t psramStreamFree() {
   return (avail < maxUsed) ? (maxUsed - avail) : 0;
 }
 
+/**
+ * @brief Psram stream write.
+ * @param data Parameter for psramStreamWrite.
+ * @param len Parameter for psramStreamWrite.
+ * @return Result from psramStreamWrite.
+ */
 inline size_t psramStreamWrite(const uint8_t* data, size_t len) {
   if (!psramStreamBuf || psramStreamCap == 0 || !data || len == 0) return 0;
   size_t freeB = psramStreamFree();
@@ -78,6 +97,12 @@ inline size_t psramStreamWrite(const uint8_t* data, size_t len) {
   return toWrite;
 }
 
+/**
+ * @brief Psram stream read.
+ * @param dst Parameter for psramStreamRead.
+ * @param maxLen Parameter for psramStreamRead.
+ * @return Result from psramStreamRead.
+ */
 inline size_t psramStreamRead(uint8_t* dst, size_t maxLen) {
   if (!psramStreamBuf || psramStreamCap == 0 || !dst || maxLen == 0) return 0;
   size_t avail = psramStreamAvailable();
@@ -94,6 +119,12 @@ inline size_t psramStreamRead(uint8_t* dst, size_t maxLen) {
   return toRead;
 }
 
+/**
+ * @brief Psram stream pump from client.
+ * @param cli Parameter for psramStreamPumpFromClient.
+ * @param maxBytesPerCall Parameter for psramStreamPumpFromClient.
+ * @return Result from psramStreamPumpFromClient.
+ */
 inline size_t psramStreamPumpFromClient(Client* cli, size_t maxBytesPerCall = 4096) {
   if (!cli || !psramStreamBuf || psramStreamCap == 0) return 0;
   size_t totalPumped = 0;
