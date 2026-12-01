@@ -3,14 +3,15 @@
 ## Overview
 I started building this custom ESP32-based MP3 player for my son because I couldn't find an off-the-shelf option that met all of our requirements. Most commercial players with screens include distracting games and lack parental controls, remote management, or modern streaming capabilities.
 
-This project provides a distraction-free audio player designed specifically for kids, combining local and remote audio playback with parental scheduling and a modular, LEGO-compatible enclosure.
+This project provides a distraction-free audio player designed specifically for kids, combining local and remote audio playback with parental scheduling and a modular, LEGO-compatible enclosure. Just for some extra fun and experimentation, we also built in support for Power over Ethernet (PoE) via RJ45, Automatic Speech Recognition (ASR) for trying out voice commands, and optional Bluetooth game controller support.
 
 ## Key Features
-* **Distraction-Free Interface:** Includes a screen for easy navigation without built-in games or unwanted apps.
-* **Parental Controls & Scheduling:** Set approved operating hours (curfews) for when the player can function, alongside customizable wake-up alarms.
-* **Remote Management:** Manage content, schedules, and device settings remotely over Wi-Fi.
+* **Distraction-Free Interface:** Features a clean screen for easy navigation without built-in games or unwanted apps.
+* **Parental Controls & Scheduling:** Allows parents to set approved operating hours (curfews) alongside customizable wake-up alarms.
+* **Remote Management:** Enables managing audio content, schedules, and device settings remotely over Wi-Fi.
 * **Versatile Audio Playback:** Supports local audio files, remote streaming sources, and podcasts.
 * **Bluetooth Audio:** Streams audio wirelessly to Bluetooth speakers or headphones.
+* **Experimental Extras:** Includes optional support for PoE power (RJ45), voice commands (ASR), and Bluetooth game controllers just for fun.
 
 ## Hardware Evolution
 
@@ -18,9 +19,7 @@ This project provides a distraction-free audio player designed specifically for 
 I initially experimented with an **M5Stack ATOM Lite** to validate the core software concepts. While it successfully proved the concept, its single-core processor and lack of PSRAM meant it didn't have the hardware overhead required to handle simultaneous Wi-Fi connectivity and real-time Bluetooth audio streaming smoothly.
 
 ### Final Hardware: M5Stack Core2 for AWS
-To solve the performance bottleneck, I upgraded to the **M5Stack Core2 for AWS**. It provides the dual-core processing power and PSRAM needed for seamless Wi-Fi and Bluetooth streaming, along with a built-in 2-inch touchscreen.
-
-The ultimate selling point was the LEGO-compatible mounting base on the back—allowing my son to physically build and customize his own MP3 player enclosure around the 2" screen core.
+To solve the performance bottleneck, I upgraded to the **M5Stack Core2 for AWS**. It provides the dual-core processing power and PSRAM needed for seamless Wi-Fi and Bluetooth streaming, along with a built-in 2-inch touchscreen. The ultimate selling point was the LEGO-compatible mounting base on the back—allowing my son to physically build and customize his own MP3 player enclosure around the core unit.
 
 ---
 
