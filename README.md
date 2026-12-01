@@ -183,7 +183,10 @@ pio run -t uploadfs
 MP3Player/
 ├── README.md                    # This file
 ├── .gitignore                   # Excludes config.json, runtime data, MP3s & build outputs
-├── .gitattributes / .editorconfig / .git-blame-ignore-revs / .clang-format
+├── .gitattributes               # LF normalization, C++ diff headers, Linguist & binary rules
+├── .editorconfig                # UTF-8, LF, and 2-space indentation for GitHub & editors
+├── .git-blame-ignore-revs       # Formatting-only commit ignore list for GitHub Blame
+├── .clang-format                # Google/C++17 formatting rules (2-space indent, 120 cols)
 ├── mp3player/
 │   ├── mp3player.ino            # Arduino setup() / loop() entry point
 │   ├── boards/                  # Board profiles (board_core2_aws.h, board_cores3.h, board_atom_lite.h)
@@ -194,12 +197,36 @@ MP3Player/
 │   ├── app_config.h             # AppConfig & atomic LittleFS ConfigManager
 │   ├── app_state.h              # Global runtime state, mutexes, SPSC PCM ring
 │   ├── web_server.h             # PlayerWebServer (WebServer + raw TCP MSG_PEEK)
-│   ├── scoped_lock.h / watchdog.h / i18n.{h,cpp} / json_buf_writer.{h,cpp}
-│   ├── display_ui.h / status_leds.h / hw_button.h / i2s_audio.h / es8388_codec.h
-│   ├── network_common.h / eth_w5500.h / ci1302_asr.h / ble_gamepad.h / wifi_network.h
-│   ├── audio_pipeline.h / audio_task.h / bt_a2dp_manager.h / media_library.h / scheduler_alarms.h
-│   ├── diag_logger.h / serial_cli.h / psram_stream_buf.h / setup_portal.h
-│   ├── web_helpers.h / web_streaming.h / web_upload_ota.h / web_modules_api.h / web_api.h
+│   ├── scoped_lock.h            # RAII FreeRTOS mutex guard
+│   ├── watchdog.h               # Task WDT wrapper & safe reboot helpers
+│   ├── i18n.h                   # Single-source X-macro localization string IDs & API
+│   ├── i18n.cpp                 # Lock-free double-buffered LittleFS language pack loader
+│   ├── json_buf_writer.h        # Zero-heap fixed-buffer JSON writer declarations
+│   ├── json_buf_writer.cpp      # Zero-heap fixed-buffer JSON writer implementation
+│   ├── display_ui.h             # M5GFX 320x240 sprite UI, themes, standby clock & touch controls
+│   ├── status_leds.h            # Zero-IRAM SK6812/NeoPixel status & 20 Hz VU meter driver
+│   ├── hw_button.h              # Physical button short/long press & Eco-Mode toggle
+│   ├── i2s_audio.h              # Onboard I2S speaker amp (NS4168 / AW88298) output driver
+│   ├── es8388_codec.h           # M5Stack Module Audio (ES8388 + STM32G030F6P6) I2C driver
+│   ├── network_common.h         # Interface-agnostic route priority & mDNS lifecycle helpers
+│   ├── eth_w5500.h              # Native ESP-IDF W5500 SPI Ethernet driver
+│   ├── wifi_network.h           # Native ESP-IDF Wi-Fi STA/AP manager, NTP & auto-reconnect
+│   ├── ci1302_asr.h             # CI1302 offline voice recognition UART frame parser
+│   ├── ble_gamepad.h            # BLE HID gamepad wireless media control host
+│   ├── audio_pipeline.h         # Core 0 Helix MP3 decoder, SPSC resampler & HTTP/HTTPS streaming
+│   ├── audio_task.h             # Core 0 audio FreeRTOS task & playback state machine
+│   ├── bt_a2dp_manager.h        # Classic Bluetooth A2DP source, AVRCP & speaker cache
+│   ├── media_library.h          # Recursive /library folder scanner, indexer & playlist cache
+│   ├── scheduler_alarms.h       # NTP/RTC clock sync, alarms, schedules & sleep timer
+│   ├── diag_logger.h            # MicroSD & LittleFS size-rotated diagnostic logger
+│   ├── serial_cli.h             # USB Serial CLI for Wi-Fi provisioning & diagnostics
+│   ├── psram_stream_buf.h       # 512 KB PSRAM stream pre-buffer ring
+│   ├── setup_portal.h           # PROGMEM rescue setup portal HTML fallback
+│   ├── web_helpers.h            # Shared HTTP auth, JSON response & fd streaming helpers
+│   ├── web_streaming.h          # Static LittleFS asset, MP3 range & cover art streaming
+│   ├── web_upload_ota.h         # Multipart LittleFS file upload & Dual-OTA firmware updates
+│   ├── web_modules_api.h        # REST endpoints for ASR words, gamepad, Ethernet & diagnostics
+│   ├── web_api.h                # Main HTTP REST API router & /status telemetry builder
 │   ├── partitions.csv           # 16 MB Dual-OTA + ~9.94 MB LittleFS partition table
 │   ├── data/                    # LittleFS filesystem image (mounted at "/" on ESP32)
 │   │   ├── public/              # Web Studio HTTP root (index.html, setup.html, themes.json, gui_version.json)
