@@ -1,6 +1,28 @@
-# ESP32-MP3-PLAYER
+# Custom ESP32 Kid-Friendly MP3 Player
 
-A multi-board, dual-core ESP32 **MP3, Internet Radio & Podcast Player** with a standalone LittleFS Web Studio, built primarily for the **M5Stack Core2 AWS v1.3** and also supporting **M5Stack CoreS3** (`ESP32-S3`) and **M5Stack ATOM Lite** (`ESP32-PICO-D4`) via compile-time hardware profiles (`boards/*.h`).
+## Overview
+I started building this custom ESP32-based MP3 player for my son because I couldn't find an off-the-shelf option that met all of our requirements. Most commercial players with screens include distracting games and lack parental controls, remote management, or modern streaming capabilities.
+
+This project provides a distraction-free audio player designed specifically for kids, combining local and remote audio playback with parental scheduling and a modular, LEGO-compatible enclosure.
+
+## Key Features
+* **Distraction-Free Interface:** Includes a screen for easy navigation without built-in games or unwanted apps.
+* **Parental Controls & Scheduling:** Set approved operating hours (curfews) for when the player can function, alongside customizable wake-up alarms.
+* **Remote Management:** Manage content, schedules, and device settings remotely over Wi-Fi.
+* **Versatile Audio Playback:** Supports local audio files, remote streaming sources, and podcasts.
+* **Bluetooth Audio:** Streams audio wirelessly to Bluetooth speakers or headphones.
+
+## Hardware Evolution
+
+### Proof of Concept: M5Stack ATOM Lite
+I initially experimented with an **M5Stack ATOM Lite** to validate the core software concepts. While it successfully proved the concept, its single-core processor and lack of PSRAM meant it didn't have the hardware overhead required to handle simultaneous Wi-Fi connectivity and real-time Bluetooth audio streaming smoothly.
+
+### Final Hardware: M5Stack Core2 for AWS
+To solve the performance bottleneck, I upgraded to the **M5Stack Core2 for AWS**. It provides the dual-core processing power and PSRAM needed for seamless Wi-Fi and Bluetooth streaming, along with a built-in 2-inch touchscreen.
+
+The ultimate selling point was the LEGO-compatible mounting base on the back—allowing my son to physically build and customize his own MP3 player enclosure around the 2" screen core.
+
+---
 
 - **GitHub Repository**: [kiwiscanwifi/ESP32-MP3-PLAYER](https://github.com/kiwiscanwifi/ESP32-MP3-PLAYER)
 - **Author**: Mark Dyer (`intelliservenz@gmail.com`), Blenheim, New Zealand
@@ -9,7 +31,7 @@ A multi-board, dual-core ESP32 **MP3, Internet Radio & Podcast Player** with a s
 
 ---
 
-## 1. Key Features
+## 1. Technical Capabilities
 
 ### Audio & Streaming Pipeline
 - **MP3 Decoding**: `arduino-libhelix` fixed-point MP3 decoder (`MP3DecoderHelix`) pinned to **Core 0** (`audioTask`, 7,168 B stack) with `RTC_SLOW` read-ahead buffers.
@@ -21,9 +43,9 @@ A multi-board, dual-core ESP32 **MP3, Internet Radio & Podcast Player** with a s
 - **HTTP / HTTPS Internet Radio & Podcasts**: TLS streaming with redirect handling and a **512 KB PSRAM stream pre-buffer** (when PSRAM is enabled in the PlatformIO build or on CoreS3).
 
 ### Display, Themes & Controls
-- **320Ãƒâ€”240 LCD UI (`M5Unified` / `M5GFX`)**: Off-screen sprite rendering, 4 Now Playing visual styles (`album_art`, `cassette`, `vu_meter`, `large_clock`), standby clock (`digital`, `analog`, `retro`), folder browser, and touch-swipe/tap gestures + capacitive A/B/C bezel buttons.
+- **320×240 LCD UI (`M5Unified` / `M5GFX`)**: Off-screen sprite rendering, 4 Now Playing visual styles (`album_art`, `cassette`, `vu_meter`, `large_clock`), standby clock (`digital`, `analog`, `retro`), folder browser, and touch-swipe/tap gestures + capacitive A/B/C bezel buttons.
 - **Editable Shared Themes (`/themes.json`)**: `GET /themes` and `POST /themes` serve `#RRGGBB` palettes used by both the Web GUI and the physical LCD (`hexToRgb565()`), allowing live theme customization and additions without recompiling firmware.
-- **10Ãƒâ€” Side SK6812 RGB LEDs (`GPIO 25`)**: Zero-IRAM cycle-counted bit-bang (`M5UNIFIED_RMT_VERSION=0`) supporting `status`, `vu` (20 Hz stereo peak bars), and `off` modes.
+- **10× Side SK6812 RGB LEDs (`GPIO 25`)**: Zero-IRAM cycle-counted bit-bang (`M5UNIFIED_RMT_VERSION=0`) supporting `status`, `vu` (20 Hz stereo peak bars), and `off` modes.
 - **CI1302 Offline Voice Recognition**: Non-blocking Port C UART frame parser with configurable command-to-action mapping (`/asr_words.json`).
 - **BLE Gamepad HID Host**: GATTC HID (`0x1812`) + Battery (`0x180F`) wireless media control.
 
@@ -31,7 +53,7 @@ A multi-board, dual-core ESP32 **MP3, Internet Radio & Podcast Player** with a s
 - **Dual Network**: Wi-Fi STA/AP + optional **W5500 LAN Base Ethernet** with configurable route priority (`ethernet_first`, `wifi_first`, `auto`) and automatic Wi-Fi failover.
 - **Alarms, Schedules & Quiet Hours**: NTP + BM8563 RTC clock sync, recurring alarms (`/alarms.json`) with gradual volume fade-in, fade/stop automation rules (`/schedules.json`), and countdown sleep timer.
 - **Editable LittleFS Web Studio & Rescue Portal**:
-  - `data/index.html`, `data/setup.html` (with minimal `PROGMEM` rescue fallback in `setup_portal.h`), `data/themes.json`, and `data/gui_version.json`.
+  - `data/public/index.html`, `data/public/setup.html` (with minimal `PROGMEM` rescue fallback in `setup_portal.h`), `data/public/themes.json`, and `data/public/gui_version.json`.
   - Server-side `X-Admin-Pin` / `?pin=` enforcement on mutating endpoints, Dual-OTA firmware updates (`POST /ota`), drag-and-drop LittleFS file uploads (`POST /upload`), and multi-device peer discovery (`/capabilities`, `/identity`, `/peers`).
 - **Storage & Diagnostics**: Internal LittleFS (`~9.94 MB`) + MicroSD (`SD`, `CS=4`) with size-rotated diagnostic logs (`/logs/*.log`).
 
@@ -41,9 +63,9 @@ A multi-board, dual-core ESP32 **MP3, Internet Radio & Podcast Player** with a s
 
 | Board Profile | Header | MCU | Classic BT A2DP | Display / Touch | Side LEDs | PSRAM (8 MB) |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: |
-| **M5Stack Core2 AWS v1.3** *(Primary)* | `boards/board_core2_aws.h` | `ESP32-D0WDQ6-V3` | Yes | 320Ãƒâ€”240 + A/B/C | 10Ãƒâ€” SK6812 | PlatformIO (`pio run`) |
-| **M5Stack CoreS3** | `boards/board_cores3.h` | `ESP32-S3` | No (BLE 5.0 only) | 320Ãƒâ€”240 | No | Yes (OPI PSRAM) |
-| **M5Stack ATOM Lite** | `boards/board_atom_lite.h` | `ESP32-PICO-D4` | Yes | No | 1Ãƒâ€” NeoPixel | No |
+| **M5Stack Core2 AWS v1.3** *(Primary)* | `boards/board_core2_aws.h` | `ESP32-D0WDQ6-V3` | Yes | 320×240 + A/B/C | 10× SK6812 | PlatformIO (`pio run`) |
+| **M5Stack CoreS3** | `boards/board_cores3.h` | `ESP32-S3` | No (BLE 5.0 only) | 320×240 | No | Yes (OPI PSRAM) |
+| **M5Stack ATOM Lite** | `boards/board_atom_lite.h` | `ESP32-PICO-D4` | Yes | No | 1× NeoPixel | No |
 
 ---
 
@@ -55,14 +77,14 @@ A multi-board, dual-core ESP32 **MP3, Internet Radio & Podcast Player** with a s
 | **Chip Selects & Control** | `LCD_CS=5`, `LCD_DC=15`, `SD_CS=4`, `ETH_CS=33`, `ETH_INT=35` | `ETH_RST=-1` (software reset frees GPIO 19) |
 | **Onboard I2S (NS4168)** | `BCLK=12`, `LRCK=0`, `DOUT=2` | Enabled via PMIC `setExtOutput()` |
 | **Module Audio (ES8388)** | `MCLK=0`, `BCLK=19`, `LRCK=27`, `DOUT=2`, `DIN=34` | I2C `0x10` (codec), `0x33` (jack-detect MCU) |
-| **Side RGB LEDs & Button** | `LED_PIN=25` (10Ãƒâ€” SK6812), `BTN_PIN=39` | Zero-IRAM bit-bang (`M5UNIFIED_RMT_VERSION=0`) |
+| **Side RGB LEDs & Button** | `LED_PIN=25` (10× SK6812), `BTN_PIN=39` | Zero-IRAM bit-bang (`M5UNIFIED_RMT_VERSION=0`) |
 | **Unit/Module ASR (CI1302)** | `RX=13`, `TX=14` (`115200 8N1`) | Core2 Port C UART |
 
 ---
 
 ## 4. Toolchain & Build Options
 
-> **Note:** `mp3player_pio` is **not** a duplicate codebase â€â€ it is a thin **PlatformIO + ESP-IDF hybrid wrapper** whose `src/main.cpp` directly compiles the exact same `mp3player/` source files.
+> **Note:** `mp3player_pio` is **not** a duplicate codebase — it is a thin **PlatformIO + ESP-IDF hybrid wrapper** whose `src/main.cpp` directly compiles the exact same `mp3player/` source files.
 
 ### PlatformIO Hybrid vs Arduino IDE / CLI
 
@@ -82,7 +104,7 @@ A multi-board, dual-core ESP32 **MP3, Internet Radio & Podcast Player** with a s
   - Install **PlatformIO Core / VS Code Extension** and ensure `git` is in `PATH` (required by `pioarduino`).
   - Libraries (`M5Unified`, `ArduinoJson`, `arduino-libhelix`) are automatically fetched via `lib_deps` in `mp3player_pio/platformio.ini`.
 
-### Option A: PlatformIO Hybrid Build (Recommended for Core2 AWS â€â€ Full 8 MB PSRAM)
+### Option A: PlatformIO Hybrid Build (Recommended for Core2 AWS — Full 8 MB PSRAM)
 Uses `mp3player_pio/platformio.ini` and `mp3player_pio/sdkconfig.defaults` (`CONFIG_ESP_WIFI_IRAM_OPT=n`, `CONFIG_LWIP_IRAM_OPTIMIZATION=n`) to move Wi-Fi/LWIP out of IRAM and unlock all **8 MB Quad PSRAM**:
 ```powershell
 cd mp3player_pio
@@ -93,12 +115,12 @@ pio run -t uploadfs
 
 ### Option B: Arduino CLI / Arduino IDE 2.x
 
-- **Arduino CLI â€â€ M5Stack Core2 AWS** (`PSRAM=disabled` to stay within the stock core's 128 KB IRAM limit):
+- **Arduino CLI — M5Stack Core2 AWS** (`PSRAM=disabled` to stay within the stock core's 128 KB IRAM limit):
   ```powershell
   arduino-cli compile --fqbn esp32:esp32:m5stack_core2:FlashSize=16M,PSRAM=disabled,PartitionScheme=custom ./mp3player
   arduino-cli upload -p COMx --fqbn esp32:esp32:m5stack_core2:FlashSize=16M,PSRAM=disabled,PartitionScheme=custom ./mp3player
   ```
-- **Arduino CLI â€â€ M5Stack CoreS3**:
+- **Arduino CLI — M5Stack CoreS3**:
   ```powershell
   arduino-cli compile --fqbn esp32:esp32:m5stack_cores3 ./mp3player
   arduino-cli upload -p COMx --fqbn esp32:esp32:m5stack_cores3 ./mp3player
@@ -109,7 +131,7 @@ pio run -t uploadfs
   - **PSRAM**: `Disabled`
   - **Partition Scheme**: `Custom` (uses `mp3player/partitions.csv`)
 
-### Partition Table (`partitions.csv` â€â€ 16 MB Dual-OTA)
+### Partition Table (`partitions.csv` — 16 MB Dual-OTA)
 - `nvs` (`20 KB`), `otadata` (`8 KB`)
 - `app0` (`3 MB`), `app1` (`3 MB`)
 - `spiffs` / LittleFS (`~9.94 MB`)
@@ -162,10 +184,11 @@ pio run -t uploadfs
 MP3Player/
 ├── README.md                    # This file
 ├── .gitignore                   # Excludes config.json, runtime data, MP3s & build outputs
+├── .gitattributes / .editorconfig / .git-blame-ignore-revs / .clang-format
 ├── mp3player/
 │   ├── mp3player.ino            # Arduino setup() / loop() entry point
 │   ├── boards/                  # Board profiles (board_core2_aws.h, board_cores3.h, board_atom_lite.h)
-│   ├── board_config.h           # Board auto-selection, thresholds, RGB presets
+│   ├── board_config.h           # Board auto-selection, thresholds, NetDefaults, MAC helpers, RGB presets
 │   ├── board_caps.h             # /capabilities & /identity hardware manifest
 │   ├── app_paths.h              # LittleFS paths & upload filename security
 │   ├── app_models.h             # Alarms, schedules, playlists, BT, gamepad structs
@@ -174,7 +197,7 @@ MP3Player/
 │   ├── web_server.h             # PlayerWebServer (WebServer + raw TCP MSG_PEEK)
 │   ├── scoped_lock.h / watchdog.h / i18n.{h,cpp} / json_buf_writer.{h,cpp}
 │   ├── display_ui.h / status_leds.h / hw_button.h / i2s_audio.h / es8388_codec.h
-│   ├── eth_w5500.h / ci1302_asr.h / ble_gamepad.h / wifi_network.h
+│   ├── network_common.h / eth_w5500.h / ci1302_asr.h / ble_gamepad.h / wifi_network.h
 │   ├── audio_pipeline.h / audio_task.h / bt_a2dp_manager.h / media_library.h / scheduler_alarms.h
 │   ├── diag_logger.h / serial_cli.h / psram_stream_buf.h / setup_portal.h
 │   ├── web_helpers.h / web_streaming.h / web_upload_ota.h / web_modules_api.h / web_api.h
