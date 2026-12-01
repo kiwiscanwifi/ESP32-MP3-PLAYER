@@ -81,7 +81,7 @@ To solve the performance bottleneck, I upgraded to the **M5Stack Core2 for AWS**
       <sub>ESP32-S3 Supported Board</sub>
     </td>
     <td align="center" width="33%">
-      <a href="https://docs.m5stack.com/en/core/ATOM%20Lite"><img src="docs/images/atom_lite.webp" alt="M5Stack ATOM Lite" width="180"></a><br>
+      <a href="https://docs.m5stack.com/en/core/ATOM%20Lite"><img src="docs/images/atom_lite.jpg" alt="M5Stack ATOM Lite" width="180"></a><br>
       <b>M5Stack ATOM Lite</b><br>
       <sub>Initial Proof of Concept</sub>
     </td>
