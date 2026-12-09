@@ -52,8 +52,6 @@
 #include "mdns.h"
 #include "MP3DecoderHelix.h"
 
-extern "C" void MP3ResetDecoder(HMP3Decoder hMP3Decoder);
-
 #include "setup_portal.h"
 #include "i18n.h"
 #include "app_config.h"

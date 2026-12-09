@@ -469,8 +469,10 @@ void openTrackOnCore0Locked(int idx) {
   closeAudioOnCore0Locked(false);
 
   if (mp3Dec) {
-    MP3ResetDecoder(mp3Dec);
-  } else {
+    MP3FreeDecoder(mp3Dec);
+    mp3Dec = nullptr;
+  }
+  {
     if (ESP.getFreeHeap() < 16500 || ESP.getMaxAllocHeap() < 8900) {
       Serial.printf("[AUDIO] Low heap for MP3 decoder: free=%u maxAlloc=%u\n",
                     ESP.getFreeHeap(), ESP.getMaxAllocHeap());
@@ -797,16 +799,16 @@ void openUrlOnCore0Locked() {
   }
 
   if (mp3Dec) {
-    MP3ResetDecoder(mp3Dec);
-  } else {
-    mp3Dec = MP3InitDecoder();
-    if (!mp3Dec) {
-      closeUrlStreamClient();
-      lastWarningMsg = tr(STR_MP3_INIT_FAIL);
-      isPlaying = false;
-      updateStatusLed();
-      return;
-    }
+    MP3FreeDecoder(mp3Dec);
+    mp3Dec = nullptr;
+  }
+  mp3Dec = MP3InitDecoder();
+  if (!mp3Dec) {
+    closeUrlStreamClient();
+    lastWarningMsg = tr(STR_MP3_INIT_FAIL);
+    isPlaying = false;
+    updateStatusLed();
+    return;
   }
 
   pcmRingClear();

@@ -21,10 +21,10 @@ SET_LOOP_TASK_STACK_SIZE(8192);
 
 PlayerWebServer server(80);
 
-// Decoder & static RTC_SLOW_MEM scratch/read-ahead buffers (0 DRAM cost; 3.5 KB MP3 read-ahead = ~150 ms)
-static constexpr size_t MP3_PCM_BUF_SAMPS = MAX_NCHAN * MAX_NSAMP; // 1,152 shorts (2,304 B)
+// Decoder PCM frame buffer (DRAM) & static RTC_SLOW_MEM read-ahead buffer (3.5 KB MP3 read-ahead = ~150 ms)
+static constexpr size_t MP3_PCM_BUF_SAMPS = MAX_NGRAN * MAX_NCHAN * MAX_NSAMP; // 2,304 shorts (4,608 B)
 HMP3Decoder mp3Dec = nullptr;
-static RTC_SLOW_ATTR short mp3PcmBuf[MP3_PCM_BUF_SAMPS];
+static short mp3PcmBuf[MP3_PCM_BUF_SAMPS];
 static RTC_SLOW_ATTR uint8_t mp3InBuf[MP3_IN_BUF_SIZE];
 union SharedHttpSlowBuf {
   uint8_t rootChunk[1436];

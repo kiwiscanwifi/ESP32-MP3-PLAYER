@@ -216,7 +216,10 @@ static bool processPendingAudioCmdLocked(bool& mp3ForceRefill) {
       if (targetOff < currentTrackId3End) targetOff = currentTrackId3End;
       if (targetOff > maxOff) targetOff = maxOff;
       if (::lseek(currentAudioFd, static_cast<off_t>(targetOff), SEEK_SET) >= 0) {
-        MP3ResetDecoder(mp3Dec);
+        if (mp3Dec) {
+          MP3FreeDecoder(mp3Dec);
+          mp3Dec = MP3InitDecoder();
+        }
         currentAudioPos = targetOff;
         currentPosSec = static_cast<uint32_t>(max(0, targetSec));
         mp3BytesLeft = 0;
@@ -246,7 +249,14 @@ static Mp3DecodeOutcome decodeOneMp3FrameLocked(bool eofReached, bool& mp3ForceR
   }
   mp3ReadPtr += offset;
   mp3BytesLeft -= offset;
-  int err = MP3DecodeWithGranuleCb(mp3Dec, &mp3ReadPtr, &mp3BytesLeft, mp3PcmBuf, 0, onMp3GranuleDecoded, nullptr);
+  int err = MP3Decode(mp3Dec, &mp3ReadPtr, &mp3BytesLeft, mp3PcmBuf, 0);
+  if (err == ERR_MP3_NONE) {
+    MP3FrameInfo fi = {};
+    MP3GetLastFrameInfo(mp3Dec, &fi);
+    if (fi.outputSamps > 0) {
+      onMp3GranuleDecoded(&fi, mp3PcmBuf, fi.outputSamps, nullptr);
+    }
+  }
   if (err == ERR_MP3_INDATA_UNDERFLOW || err == ERR_MP3_MAINDATA_UNDERFLOW) {
     if (eofReached) return MP3_STEP_EOF;
     if (mp3BytesLeft >= static_cast<int>(MP3_IN_BUF_SIZE) - 16) {
