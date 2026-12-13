@@ -35,7 +35,7 @@ void processSerialConfig() {
               config.wifi_password = newPass;
               saveConfigLocked();
             }
-            Serial.printf("[SERIAL] Saved Wi-Fi SSID '%s' to /config.json. Rebooting...\n", newSsid.c_str());
+            Serial.printf("[SERIAL] Saved Wi-Fi SSID '%s' to %s. Rebooting...\n", newSsid.c_str(), AppPaths::CONFIG_JSON);
             Serial.flush();
             delay(200);
             ESP.restart();

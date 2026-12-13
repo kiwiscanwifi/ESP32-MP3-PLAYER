@@ -9,6 +9,7 @@
  * Date: 2026-12-01 | License: MIT
  * Changelog:
  *   - 2026-12-01 (v2.1): Renamed from core2_display.h, added /public/themes.json hexToRgb565() loader, immediate redraw, and dynamic cycle_theme.
+ *   - 2026-12-09 (v2.2): Fixed upright 0/180 rotation, added Boot Splash, AP Setup card, Quick Menu/Info overlay, battery/mains health, and mains always-on policy.
  */
 #pragma once
 #include <Arduino.h>
@@ -214,7 +215,7 @@ inline void displaySyncRtcFromSystem() {
 inline void applyDisplayConfig() {
   loadDisplayThemeLocked();
   if (!boardHwReady) return;
-  uint8_t rot = (config.display_rotation == 180) ? 3 : 1;
+  uint8_t rot = (config.display_rotation == 180) ? 2 : 0;
   if (M5.Display.getRotation() != rot) {
     M5.Display.setRotation(rot);
   }
@@ -245,7 +246,7 @@ inline void initBoardHardware() {
   cfg.external_spk  = false;
   cfg.internal_rtc  = true;
   M5.begin(cfg);
-  M5.Display.setRotation(1);
+  M5.Display.setRotation(0);
   M5.Display.fillScreen(TFT_BLACK);
 
   // Seed ESP32 system clock from BM8563 RTC if NTP hasn't synced yet
@@ -393,6 +394,72 @@ inline void executePlayerAction(const String& act) {
   }
 }
 
+static bool displayMenuMode = false;
+static bool displayApDismissed = false;
+
+/** @brief Return true when USB/mains power (VBUS >= 4.2V or charging) is connected. */
+inline bool isMainsPowered() {
+  if (!boardHwReady) return false;
+  return (M5.Power.getVBUSVoltage() >= 4200 || M5.Power.isCharging());
+}
+
+/** @brief Format human-readable power source and battery health string. */
+inline void displayFormatPowerStatus(char* buf, size_t len) {
+  bool mains = isMainsPowered();
+  int vbus = M5.Power.getVBUSVoltage();
+  int batPct = displayGetBatteryPct();
+  int batMv = M5.Power.getBatteryVoltage();
+  bool chg = M5.Power.isCharging();
+  const char* health = (batPct < 0) ? "No Bat"
+                     : (batPct >= 50) ? "Good"
+                     : (batPct >= 20) ? "Fair" : "Low";
+  if (mains) {
+    if (batPct >= 0) {
+      snprintf(buf, len, "Mains %.1fV | Bat %d%% %.2fV %s (%s)",
+               vbus / 1000.0f, batPct, batMv / 1000.0f, chg ? "Chg" : "Full", health);
+    } else {
+      snprintf(buf, len, "Mains %.1fV | No Battery", vbus / 1000.0f);
+    }
+  } else {
+    snprintf(buf, len, "Battery %d%% %.2fV (%s)", batPct, batMv / 1000.0f, health);
+  }
+}
+
+/** @brief Render upright 320x240 boot splash with firmware version, power/battery health, and module status. */
+inline void displayShowBootSplash(const char* statusLine) {
+  if (!boardHwReady) return;
+  DisplayThemePalette th = getDisplayTheme();
+  M5.Display.fillScreen(th.bg);
+  M5.Display.fillRect(0, 0, 320, 32, th.topBar);
+  M5.Display.setTextSize(1);
+  M5.Display.setTextColor(th.accent, th.topBar);
+  M5.Display.setCursor(12, 11);
+  M5.Display.printf("ESP32 MP3 PLAYER  v%s", FW_VERSION);
+
+  char pwrBuf[64];
+  displayFormatPowerStatus(pwrBuf, sizeof(pwrBuf));
+  M5.Display.fillRoundRect(12, 46, 296, 52, 8, th.card);
+  M5.Display.drawRoundRect(12, 46, 296, 52, 8, th.border);
+  M5.Display.setTextColor(th.textMuted, th.card);
+  M5.Display.setCursor(22, 56);
+  M5.Display.print(isMainsPowered() ? "Power: Mains/USB (Always-On)" : "Power: Battery (Auto-Sleep)");
+  M5.Display.setTextColor(th.textMain, th.card);
+  M5.Display.setCursor(22, 74);
+  M5.Display.print(pwrBuf);
+
+  M5.Display.fillRoundRect(12, 110, 296, 44, 8, th.card);
+  M5.Display.drawRoundRect(12, 110, 296, 44, 8, th.border);
+  M5.Display.setTextColor(th.textMuted, th.card);
+  M5.Display.setCursor(22, 120);
+  M5.Display.printf("Modules: ETH=%s  AUDIO=%s  ASR=%s",
+                    ethHardwarePresent ? "OK" : "--",
+                    es8388Detected ? "OK" : "--",
+                    asrHardwarePresent ? "OK" : "--");
+  M5.Display.setTextColor(th.accent, th.card);
+  M5.Display.setCursor(22, 136);
+  M5.Display.print(statusLine ? statusLine : "Booting...");
+}
+
 /**
  * @brief Render display frame.
  */
@@ -456,10 +523,116 @@ inline void renderDisplayFrame() {
   gfx.print(outBadge);
 
   int bat = displayGetBatteryPct();
-  if (bat >= 0) {
-    gfx.setTextColor(th.accent, th.topBar);
-    gfx.setCursor(268, 9);
+  bool mains = isMainsPowered();
+  gfx.setTextColor(mains ? th.accent : ((bat >= 0 && bat < 20) ? 0xF800 : th.textMuted), th.topBar);
+  gfx.setCursor(240, 9);
+  if (mains) {
+    if (bat >= 0) gfx.printf("USB %d%%", bat);
+    else gfx.print("USB");
+  } else if (bat >= 0) {
     gfx.printf("%d%%", bat);
+  }
+  // Tappable Menu pill on top-right
+  gfx.fillRoundRect(284, 4, 32, 18, 4, displayMenuMode ? th.accent : th.card);
+  gfx.setTextColor(displayMenuMode ? TFT_BLACK : th.textMain, displayMenuMode ? th.accent : th.card);
+  gfx.setCursor(288, 9);
+  gfx.print("Menu");
+
+  // Quick Menu & Device Info Overlay
+  if (displayMenuMode) {
+    char pwrBuf[64];
+    displayFormatPowerStatus(pwrBuf, sizeof(pwrBuf));
+
+    gfx.fillRoundRect(10, 32, 300, 44, 6, th.card);
+    gfx.setTextColor(th.accent, th.card);
+    gfx.setCursor(18, 39);
+    if (apModeActive) {
+      gfx.printf("AP: %s (192.168.4.1)", NetDefaults::AP_SETUP_SSID);
+    } else if (ethConnected) {
+      gfx.printf("ETH: %s  |  http://%s.local", ethIpStr, config.mdns_name.c_str());
+    } else if (wifiHasIp) {
+      gfx.printf("WiFi: %s  |  http://%s.local", currentIpStr, config.mdns_name.c_str());
+    } else {
+      gfx.print("Network: Connecting...");
+    }
+    gfx.setTextColor(th.textMuted, th.card);
+    gfx.setCursor(18, 56);
+    gfx.printf("Modules: ETH=%s AUD=%s ASR=%s",
+               ethHardwarePresent ? "OK" : "--",
+               es8388Detected ? "OK" : "--",
+               asrHardwarePresent ? "OK" : "--");
+
+    gfx.fillRoundRect(10, 82, 300, 30, 6, th.card);
+    gfx.setTextColor(th.textMain, th.card);
+    gfx.setCursor(18, 93);
+    gfx.print(pwrBuf);
+
+    gfx.fillRoundRect(10, 118, 300, 30, 6, th.card);
+    gfx.setTextColor(th.textMain, th.card);
+    gfx.setCursor(18, 129);
+    gfx.printf("Screen View: %s  (tap to cycle)", styleSnap.c_str());
+
+    gfx.fillRoundRect(10, 154, 300, 30, 6, th.card);
+    gfx.setTextColor(th.textMain, th.card);
+    gfx.setCursor(18, 165);
+    gfx.printf("Audio Output: %s  (tap to cycle)", config.audio_output.c_str());
+
+    // Bottom 3-button row: Brightness | Flip | Close
+    gfx.fillRoundRect(10, 194, 94, 36, 6, th.card);
+    gfx.setTextColor(th.textMain, th.card);
+    gfx.setCursor(22, 208);
+    gfx.printf("Bright %d%%", config.display_brightness);
+
+    gfx.fillRoundRect(113, 194, 94, 36, 6, th.card);
+    gfx.setTextColor(th.textMain, th.card);
+    gfx.setCursor(126, 208);
+    gfx.printf("Flip %d", config.display_rotation);
+
+    gfx.fillRoundRect(216, 194, 94, 36, 6, th.accent);
+    gfx.setTextColor(TFT_BLACK, th.accent);
+    gfx.setCursor(246, 208);
+    gfx.print("Close");
+
+    if (displaySpriteOk) displaySprite.pushSprite(0, 0);
+    else gfx.endWrite();
+    return;
+  }
+
+  // AP Setup Mode Card
+  if (apModeActive && !displayApDismissed && !displayBrowseMode) {
+    gfx.fillRoundRect(14, 38, 292, 146, 8, th.card);
+    gfx.drawRoundRect(14, 38, 292, 146, 8, th.accent);
+    gfx.setTextColor(th.accent, th.card);
+    gfx.setTextSize(2);
+    gfx.setCursor(26, 48);
+    gfx.print("Wi-Fi Setup Mode");
+    gfx.setTextSize(1);
+    gfx.setTextColor(th.textMain, th.card);
+    gfx.setCursor(26, 78);
+    gfx.printf("1. Join Wi-Fi: %s", NetDefaults::AP_SETUP_SSID);
+    gfx.setCursor(26, 98);
+    gfx.printf("2. Open: http://%s", NetDefaults::AP_SETUP_IP);
+    char pwrBuf[64];
+    displayFormatPowerStatus(pwrBuf, sizeof(pwrBuf));
+    gfx.setTextColor(th.textMuted, th.card);
+    gfx.setCursor(26, 126);
+    gfx.print(pwrBuf);
+    gfx.setCursor(26, 146);
+    gfx.printf("Local tracks: %s", folderSnap.c_str());
+
+    gfx.fillRoundRect(14, 196, 140, 36, 6, th.accent);
+    gfx.setTextColor(TFT_BLACK, th.accent);
+    gfx.setCursor(44, 210);
+    gfx.print("Local Player");
+
+    gfx.fillRoundRect(166, 196, 140, 36, 6, th.card);
+    gfx.setTextColor(th.textMain, th.card);
+    gfx.setCursor(206, 210);
+    gfx.print("Menu / Info");
+
+    if (displaySpriteOk) displaySprite.pushSprite(0, 0);
+    else gfx.endWrite();
+    return;
   }
 
   // Browse Overlay Mode
@@ -481,18 +654,48 @@ inline void renderDisplayFrame() {
     return;
   }
 
-  // Standby Clock Screen
+  // Standby Clock Screen (keeps bottom touch bar + live network info visible)
   if ((displayStandbyOverride || (!playingSnap && !alarmSnap)) && standbySnap) {
     gfx.setTextColor(th.textMain, th.bg);
     gfx.setTextSize(4);
-    gfx.setCursor(98, 76);
+    gfx.setCursor(98, 56);
     gfx.print(clockBuf);
     gfx.setTextSize(1);
     gfx.setTextColor(th.textMuted, th.bg);
-    gfx.setCursor(24, 134);
+    gfx.setCursor(20, 110);
     String sub = String("Paused - ") + trackSnap;
-    if (sub.length() > 44) sub = sub.substring(0, 41) + "...";
+    if (sub.length() > 46) sub = sub.substring(0, 43) + "...";
     gfx.print(sub);
+
+    gfx.setTextColor(th.accent, th.bg);
+    gfx.setCursor(20, 132);
+    if (apModeActive) {
+      gfx.printf("AP: %s (http://%s)", NetDefaults::AP_SETUP_SSID, NetDefaults::AP_SETUP_IP);
+    } else if (ethConnected || wifiHasIp) {
+      gfx.printf("Web: http://%s  |  http://%s.local", currentIpStr, config.mdns_name.c_str());
+    } else {
+      gfx.print("Network: Offline");
+    }
+
+    char pwrBuf[64];
+    displayFormatPowerStatus(pwrBuf, sizeof(pwrBuf));
+    gfx.setTextColor(th.textMuted, th.bg);
+    gfx.setCursor(20, 152);
+    gfx.print(pwrBuf);
+
+    // Always draw Bottom Navigation Touch Bar
+    gfx.fillRect(0, 200, 320, 40, th.topBar);
+    gfx.drawFastHLine(0, 200, 320, th.border);
+    static const char* standbyLabels[5] = {"|<", "Dirs", "Play", "Menu", ">|"};
+    for (int i = 0; i < 5; i++) {
+      int bx = 6 + i * 62;
+      uint16_t bg = (i == 2) ? th.accent : th.card;
+      uint16_t fg = (i == 2) ? TFT_BLACK : th.textMain;
+      gfx.fillRoundRect(bx, 206, 58, 28, 6, bg);
+      gfx.setTextColor(fg, bg);
+      gfx.setCursor(bx + 14, 216);
+      gfx.print(standbyLabels[i]);
+    }
     if (displaySpriteOk) displaySprite.pushSprite(0, 0);
     else gfx.endWrite();
     return;
@@ -600,14 +803,14 @@ inline void renderDisplayFrame() {
   if (navSnap == "bottom") {
     gfx.fillRect(0, 200, 320, 40, th.topBar);
     gfx.drawFastHLine(0, 200, 320, th.border);
-    static const char* labels[5] = {"|<", "Vol-", "Play", "Vol+", ">|"};
+    const char* labels[5] = {"|<", "Dirs", playingSnap ? "Pause" : "Play", "Menu", ">|"};
     for (int i = 0; i < 5; i++) {
       int bx = 6 + i * 62;
       uint16_t bg = (i == 2) ? th.accent : th.card;
       uint16_t fg = (i == 2) ? TFT_BLACK : th.textMain;
       gfx.fillRoundRect(bx, 206, 58, 28, 6, bg);
       gfx.setTextColor(fg, bg);
-      gfx.setCursor(bx + 16, 216);
+      gfx.setCursor(bx + 14, 216);
       gfx.print(labels[i]);
     }
   }
@@ -642,7 +845,66 @@ inline void processDisplayAndTouch() {
     int dx = t.x - displayTouchStartX;
     int dy = t.y - displayTouchStartY;
 
-    if (displayBrowseMode) {
+    if (displayMenuMode) {
+      if (t.y < 28) {
+        displayMenuMode = false;
+      } else if (t.y >= 118 && t.y < 148) {
+        // Cycle Screen View style
+        static const char* kStyles[4] = {"album_art", "cassette", "vu_meter", "large_clock"};
+        int cur = 0;
+        for (int i = 0; i < 4; i++) {
+          if (config.display_visual_style == kStyles[i]) { cur = i; break; }
+        }
+        {
+          ScopedLock lk(audioMutex);
+          config.display_visual_style = kStyles[(cur + 1) % 4];
+          saveConfigLocked();
+        }
+      } else if (t.y >= 154 && t.y < 184) {
+        // Cycle Audio Output (skip es8388 if not detected at boot)
+        const char* nextOut = "i2s";
+        if (config.audio_output == "i2s") nextOut = "bt_a2dp";
+        else if (config.audio_output == "bt_a2dp") nextOut = es8388Detected ? "es8388" : "auto";
+        else if (config.audio_output == "es8388") nextOut = "auto";
+        else nextOut = "i2s";
+        {
+          ScopedLock lk(audioMutex);
+          config.audio_output = nextOut;
+          saveConfigLocked();
+        }
+      } else if (t.y >= 194) {
+        if (t.x < 108) {
+          // Step brightness 25 / 50 / 75 / 100
+          int b = config.display_brightness;
+          int nb = (b < 40) ? 50 : (b < 65) ? 75 : (b < 90) ? 100 : 25;
+          {
+            ScopedLock lk(audioMutex);
+            config.display_brightness = nb;
+            saveConfigLocked();
+          }
+          applyDisplayConfig();
+        } else if (t.x < 212) {
+          // Flip 0 <-> 180
+          {
+            ScopedLock lk(audioMutex);
+            config.display_rotation = (config.display_rotation == 180) ? 0 : 180;
+            saveConfigLocked();
+          }
+          applyDisplayConfig();
+        } else {
+          displayMenuMode = false;
+        }
+      }
+      renderDisplayFrame();
+    } else if (apModeActive && !displayApDismissed && !displayBrowseMode) {
+      if (t.y < 28 && t.x >= 276) {
+        displayMenuMode = true;
+      } else if (t.y >= 194) {
+        if (t.x < 160) displayApDismissed = true;
+        else displayMenuMode = true;
+      }
+      renderDisplayFrame();
+    } else if (displayBrowseMode) {
       if (t.y >= 54 && t.y < 234) {
         int idx = (t.y - 54) / 30;
         xSemaphoreTake(audioMutex, portMAX_DELAY);
@@ -659,10 +921,16 @@ inline void processDisplayAndTouch() {
       else if (displayTouchStartY > 180) executePlayerAction(config.display_touch_map["swipe_bottom"]);
     } else if (abs(dy) > 45 && abs(dy) > abs(dx)) {
       executePlayerAction(dy < 0 ? config.display_touch_map["swipe_up"] : config.display_touch_map["swipe_down"]);
+    } else if (t.y < 28 && t.x >= 276) {
+      displayMenuMode = !displayMenuMode;
+      renderDisplayFrame();
     } else if (config.display_nav_layout == "bottom" && t.y >= 200) {
       int btnIdx = constrain((t.x - 6) / 62, 0, 4);
-      static const char* navActs[5] = {"prev", "vol_down", "toggle", "vol_up", "next"};
-      executePlayerAction(navActs[btnIdx]);
+      if (btnIdx == 0) executePlayerAction("prev");
+      else if (btnIdx == 1) { displayBrowseMode = !displayBrowseMode; renderDisplayFrame(); }
+      else if (btnIdx == 2) executePlayerAction("toggle");
+      else if (btnIdx == 3) { displayMenuMode = !displayMenuMode; renderDisplayFrame(); }
+      else executePlayerAction("next");
     } else if (t.y > 28 && t.y < 200) {
       if (t.x < 106) executePlayerAction(config.display_touch_map["tap_left"]);
       else if (t.x < 214) executePlayerAction(config.display_touch_map["tap_center"]);
@@ -670,8 +938,12 @@ inline void processDisplayAndTouch() {
     }
   }
 
-  // Screen Auto-Sleep
-  if (config.display_timeout_sec > 0 && displayScreenAwake) {
+  // Screen Auto-Sleep (disabled when powered by USB/mains)
+  if (isMainsPowered()) {
+    if (!displayScreenAwake) {
+      core2WakeScreen();
+    }
+  } else if (config.display_timeout_sec > 0 && displayScreenAwake) {
     if (millis() - displayLastTouchMs >= static_cast<uint32_t>(config.display_timeout_sec) * 1000UL) {
       displayScreenAwake = false;
       M5.Display.setBrightness(0);
@@ -691,6 +963,8 @@ inline void processDisplayAndTouch() {
  * @return Result from displayGetBatteryPct.
  */
 inline int displayGetBatteryPct() { return -1; }
+inline bool isMainsPowered() { return true; }
+inline void displayShowBootSplash(const char* statusLine) { (void)statusLine; }
 /**
  * @brief Display sync rtc from system.
  */

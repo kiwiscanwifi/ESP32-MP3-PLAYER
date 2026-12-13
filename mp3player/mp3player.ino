@@ -12,6 +12,7 @@
  *   - 2026-12-01 (v2.1): Renamed sketch to mp3player.ino, added boot LittleFS migration, generalized display/LED calls.
  */
 #include <WebServer.h>
+#include <DNSServer.h>
 #include <NetworkClientSecure.h>
 #include <Update.h>
 #include <LittleFS.h>
@@ -85,6 +86,7 @@
 void setup() {
   Serial.begin(115200);
   initBoardHardware();
+  displayShowBootSplash("Starting hardware...");
   initPsramStreamBuffer();
   initHwButton();
   setLedColor(LED_BLUE);
@@ -132,19 +134,21 @@ void setup() {
   Serial.printf("[BOOT] Free heap after BT: %d, max: %d\n", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
 
   initEthernetW5500();
+  displayShowBootSplash("Connecting network...");
   Serial.printf("[BOOT] Free heap before WiFi: %d, max: %d\n", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
   setupWiFi();
   Serial.printf("[BOOT] Free heap after WiFi: %d, max: %d\n", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
 
   initWebServer();
 
+  {
+    ScopedLock lk(audioMutex);
+    scanFoldersLocked();
+    scanTracksLocked();
+    clampCurrentIndexLocked();
+  }
+
   if (!apModeActive) {
-    {
-      ScopedLock lk(audioMutex);
-      scanFoldersLocked();
-      scanTracksLocked();
-      clampCurrentIndexLocked();
-    }
     randomSeed(esp_random());
 
     // Pin Bluetooth + MP3 Decoding + mbedTLS strictly to Core 0 (7168 B stack, prio 5)
@@ -167,6 +171,7 @@ void setup() {
 void loop() {
   feedCore1Watchdog();
   if (wifiEnabled) {
+    processApDns();
     server.handleClient();
   }
 

@@ -85,11 +85,33 @@ inline void ethW5500EventHandler(arduino_event_id_t event, arduino_event_info_t 
   }
 }
 
+static bool ethProbed = false;
+
+/**
+ * @brief Probe W5500 VERSIONR register (0x0039 == 0x04) over SPI to detect module presence.
+ */
+static bool probeW5500Present() {
+  pinMode(ETH_CS_PIN, OUTPUT);
+  digitalWrite(ETH_CS_PIN, HIGH);
+  if (spiMutex) xSemaphoreTake(spiMutex, portMAX_DELAY);
+  SPI.beginTransaction(SPISettings(4000000, MSBFIRST, SPI_MODE0));
+  digitalWrite(ETH_CS_PIN, LOW);
+  SPI.transfer(0x00); // Address high: 0x00
+  SPI.transfer(0x39); // Address low:  0x39 (VERSIONR)
+  SPI.transfer(0x00); // Control byte: common reg, read, VDM
+  uint8_t ver = SPI.transfer(0x00);
+  digitalWrite(ETH_CS_PIN, HIGH);
+  SPI.endTransaction();
+  if (spiMutex) xSemaphoreGive(spiMutex);
+  return (ver == 0x04);
+}
+
 /**
  * @brief Init ethernet w5500.
  */
 inline void initEthernetW5500() {
-  if (ethDriverStarted) return;
+  if (ethProbed || ethDriverStarted) return;
+  ethProbed = true;
 
   esp_err_t nerr = esp_netif_init();
   if (nerr != ESP_OK && nerr != ESP_ERR_INVALID_STATE) {
@@ -106,6 +128,13 @@ inline void initEthernetW5500() {
   }
 
   SPI.begin(SPI_SCK_PIN, SPI_MISO_PIN, SPI_MOSI_PIN);
+  if (!probeW5500Present()) {
+    ethHardwarePresent = false;
+    Serial.println("[ETH] W5500 not detected on SPI; Ethernet disabled until next power cycle");
+    return;
+  }
+  ethHardwarePresent = true;
+
   if (spiMutex) xSemaphoreTake(spiMutex, portMAX_DELAY);
   bool ok = ETH.begin(ETH_PHY_W5500, 1, ETH_CS_PIN, ETH_INT_PIN, ETH_RST_PIN, SPI);
   if (spiMutex) xSemaphoreGive(spiMutex);

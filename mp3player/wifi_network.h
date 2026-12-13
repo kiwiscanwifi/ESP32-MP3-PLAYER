@@ -99,6 +99,16 @@ void ensureWifiDriverInit() {
   wifiDriverInited = true;
 }
 
+static DNSServer apDnsServer;
+static bool apDnsStarted = false;
+
+/** @brief Service wildcard DNS requests in AP Setup Mode so captive-portal probes resolve to 192.168.4.1. */
+inline void processApDns() {
+  if (apModeActive && apDnsStarted) {
+    apDnsServer.processNextRequest();
+  }
+}
+
 /**
  * @brief Setup wi fi.
  */
@@ -156,20 +166,22 @@ void setupWiFi() {
     strlcpy(reinterpret_cast<char*>(staCfg.sta.ssid), config.wifi_ssid.c_str(), sizeof(staCfg.sta.ssid));
     strlcpy(reinterpret_cast<char*>(staCfg.sta.password), config.wifi_password.c_str(), sizeof(staCfg.sta.password));
     staCfg.sta.threshold.authmode = (config.wifi_password.length() > 0) ? WIFI_AUTH_WPA_PSK : WIFI_AUTH_OPEN;
+    staCfg.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
+    staCfg.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
     staCfg.sta.pmf_cfg.capable = true;
     staCfg.sta.pmf_cfg.required = false;
 
     esp_wifi_set_config(WIFI_IF_STA, &staCfg);
     esp_wifi_start();
-    esp_wifi_set_protocol(WIFI_IF_STA, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G);
-    esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
+    esp_wifi_set_protocol(WIFI_IF_STA, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G | WIFI_PROTOCOL_11N);
+    esp_wifi_set_ps(WIFI_PS_NONE);
     wifiRetryNeeded = false;
     esp_wifi_connect();
 
     uint32_t startAttempt = millis();
     uint32_t lastRetryMs = startAttempt;
     bool blinkState = false;
-    while (!(wifiStaConnected && wifiHasIp) && millis() - startAttempt < 10000) {
+    while (!(wifiStaConnected && wifiHasIp) && millis() - startAttempt < 15000) {
       if (wifiRetryNeeded && (millis() - lastRetryMs >= 500)) {
         wifiRetryNeeded = false;
         lastRetryMs = millis();
@@ -206,10 +218,15 @@ void setupWiFi() {
     apCfg.ap.max_connection = 4;
     apCfg.ap.authmode = WIFI_AUTH_OPEN;
 
-    esp_wifi_set_mode(WIFI_MODE_APSTA);
+    esp_wifi_set_mode(WIFI_MODE_AP);
     esp_wifi_set_config(WIFI_IF_AP, &apCfg);
     esp_wifi_start();
-    esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
+    esp_wifi_set_ps(WIFI_PS_NONE);
+    if (apNetif) {
+      esp_netif_set_default_netif(apNetif);
+    }
+    apDnsServer.start(53, "*", IPAddress(192, 168, 4, 1));
+    apDnsStarted = true;
     strlcpy(currentIpStr, NetDefaults::AP_SETUP_IP, sizeof(currentIpStr));
     setLedColor(LED_ORANGE);
     Serial.printf("[WIFI] AP Setup Mode active: %s (%s)\n",

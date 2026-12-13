@@ -145,12 +145,25 @@ inline void loadAsrWordsLocked() {
   syncAsrMapFromWordsLocked();
 }
 
+static bool asrProbed = false;
+
 /**
  * @brief Init ci1302 asr.
  */
 inline void initCi1302Asr() {
 #if HAS_ASR_VOICE
-  if (!config.asr_enabled) {
+  if (!asrProbed) {
+    pinMode(ASR_RX_PIN, INPUT_PULLDOWN);
+    delay(2);
+    asrHardwarePresent = (digitalRead(ASR_RX_PIN) == HIGH);
+    asrProbed = true;
+    if (!asrHardwarePresent) {
+      asrReady = false;
+      Serial.println("[ASR] CI1302 not detected on Port C; ASR disabled until next power cycle");
+      return;
+    }
+  }
+  if (!asrHardwarePresent || !config.asr_enabled) {
     asrReady = false;
     return;
   }
@@ -171,7 +184,7 @@ inline void initCi1302Asr() {
  */
 inline void asrSendRawFrame(uint8_t cmdId) {
 #if HAS_ASR_VOICE
-  if (!asrReady) return;
+  if (!asrHardwarePresent || !asrReady) return;
   uint8_t frame[5] = { 0xAA, 0x55, cmdId, 0x55, 0xAA };
   Serial2.write(frame, sizeof(frame));
 #else
@@ -232,7 +245,7 @@ inline void handleCi1302Command(uint8_t cmdId, bool bypassDebounce = false) {
  */
 inline void processCi1302Asr() {
 #if HAS_ASR_VOICE
-  if (!config.asr_enabled || !asrReady) return;
+  if (!asrHardwarePresent || !config.asr_enabled || !asrReady) return;
   int count = 0;
   while (Serial2.available() > 0 && count < 32) {
     uint8_t b = static_cast<uint8_t>(Serial2.read());

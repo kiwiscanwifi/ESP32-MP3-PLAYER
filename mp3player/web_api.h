@@ -1013,6 +1013,14 @@ void handleWebRequest() {
 
   String uri = server.uri();
 
+  if (apModeActive && (uri == "/generate_204" || uri == "/gen_204" ||
+                       uri == "/hotspot-detect.html" || uri == "/connecttest.txt" ||
+                       uri == "/ncsi.txt" || uri == "/redirect" || uri == "/canonical.html")) {
+    server.sendHeader("Location", String("http://") + NetDefaults::AP_SETUP_IP + "/");
+    server.send(302, "text/plain; charset=utf-8", "");
+    return;
+  }
+
   if (suppressProbes && (uri == "/favicon.ico" || uri == "/robots.txt" || uri.startsWith("/apple-touch-icon"))) {
     server.sendHeader("Cache-Control", "public, max-age=86400");
     server.send(204, "text/plain; charset=utf-8", "");

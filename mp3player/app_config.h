@@ -28,9 +28,9 @@ struct AppConfig {
   String admin_pin              = "";
   String wifi_ssid              = "";
   String wifi_password          = "";
-  bool mdns_enabled             = false;
+  bool mdns_enabled             = true;
   String mdns_name              = "mp3";
-  bool dhcp_enabled             = false;
+  bool dhcp_enabled             = true;
   String static_ip              = NetDefaults::WIFI_STATIC_IP;
   String gateway                = NetDefaults::GATEWAY;
   String subnet                 = NetDefaults::SUBNET;
