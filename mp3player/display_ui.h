@@ -12,6 +12,7 @@
  *   - 2026-12-09 (v2.2): Fixed upright 0/180 rotation, added Boot Splash, AP Setup card, Quick Menu/Info overlay, battery/mains health, and mains always-on policy.
  */
 #pragma once
+#include <esp_mac.h>
 #include <Arduino.h>
 #include <M5Unified.h>
 #include <sys/time.h>
@@ -89,7 +90,7 @@ static bool displayRtcSyncedToNtp = false;
 static uint16_t displayCassetteAngle = 0;
 static int displayTouchStartX = -1, displayTouchStartY = -1;
 static bool displayTouchActive = false;
-enum DisplaySubMenu { MENU_HOME = 0, MENU_NETWORK, MENU_HARDWARE, MENU_AUDIO, MENU_DISPLAY, MENU_LEDS, MENU_HELP };
+enum DisplaySubMenu { MENU_HOME = 0, MENU_NETWORK, MENU_NET_WIFI, MENU_NET_ETH, MENU_HARDWARE, MENU_AUDIO, MENU_DISPLAY, MENU_LEDS, MENU_HELP };
 static DisplaySubMenu displaySubMenu = MENU_HOME;
 static uint8_t displayHelpPage = 0;
 static uint32_t displayMenuLastTouchMs = 0;
@@ -600,32 +601,77 @@ inline void renderDisplayFrame() {
 
       drawCard(1, 2, "Help", "ASR Voice Words", "Controls & Setup", th.accent);
     } else if (displaySubMenu == MENU_NETWORK) {
-      gfx.fillRoundRect(10, 34, 300, 134, 6, th.card);
+      gfx.fillRoundRect(10, 34, 300, 84, 6, th.card);
+      gfx.drawRoundRect(10, 34, 300, 84, 6, th.border);
+      gfx.setTextColor(th.accent, th.card);
+      gfx.setCursor(18, 44);
+      gfx.print("Wi-Fi  (tap for details & retry)");
+      gfx.setTextColor(th.textMain, th.card);
+      gfx.setCursor(18, 66);
+      gfx.printf("SSID: %s  |  %s", config.wifi_ssid.length() ? config.wifi_ssid.c_str() : "<none>",
+                 apModeActive ? "AP Mode" : (wifiHasIp ? wifiIpStr : "Disconnected"));
+      gfx.setTextColor(wifiLastDisconnectReason ? TFT_ORANGE : th.textMuted, th.card);
+      gfx.setCursor(18, 88);
+      gfx.printf("Status: %s", wifiLastErrorStr);
+
+      gfx.fillRoundRect(10, 128, 300, 84, 6, th.card);
+      gfx.drawRoundRect(10, 128, 300, 84, 6, th.border);
+      gfx.setTextColor(ethHardwarePresent ? th.accent : TFT_ORANGE, th.card);
+      gfx.setCursor(18, 138);
+      gfx.print("Ethernet (W5500)  (tap for details)");
+      gfx.setTextColor(th.textMain, th.card);
+      gfx.setCursor(18, 160);
+      gfx.printf("Link: %s", ethConnected ? ethIpStr : (ethHardwarePresent ? "Link Down" : "ERR: SPI probe failed"));
+      gfx.setTextColor(th.textMuted, th.card);
+      gfx.setCursor(18, 182);
+      gfx.printf("Mode: %s  |  mDNS: %s.local", config.eth_dhcp_enabled ? "DHCP" : "Static", config.mdns_name.c_str());
+    } else if (displaySubMenu == MENU_NET_WIFI) {
+      gfx.fillRoundRect(10, 34, 300, 136, 6, th.card);
       gfx.setTextColor(th.accent, th.card);
       gfx.setCursor(18, 42);
-      gfx.print("Wireless & Network  (< Tap top bar: Back)");
+      gfx.print("Wi-Fi Details  (< Top bar: Back)");
       gfx.setTextColor(th.textMain, th.card);
       gfx.setCursor(18, 62);
-      gfx.printf("Saved SSID: %s (%s)", config.wifi_ssid.length() ? config.wifi_ssid.c_str() : "<none>",
+      gfx.printf("SSID : %s (%s)", config.wifi_ssid.length() ? config.wifi_ssid.c_str() : "<none>",
                  config.dhcp_enabled ? "DHCP" : "Static");
       gfx.setCursor(18, 80);
-      if (apModeActive) gfx.printf("Mode: AP (%s / %s)", NetDefaults::AP_SETUP_SSID, NetDefaults::AP_SETUP_IP);
-      else if (wifiHasIp) gfx.printf("WiFi IP: %s", wifiIpStr);
-      else gfx.print("WiFi IP: Disconnected");
-      gfx.setTextColor(wifiLastDisconnectReason ? TFT_ORANGE : th.textMuted, th.card);
+      gfx.printf("IP   : %s", apModeActive ? NetDefaults::AP_SETUP_IP : (wifiHasIp ? wifiIpStr : "0.0.0.0"));
       gfx.setCursor(18, 98);
-      gfx.printf("Last Error: %s", wifiLastErrorStr);
-      gfx.setTextColor(ethHardwarePresent ? th.textMain : TFT_ORANGE, th.card);
+      uint8_t mac[6] = {};
+      esp_read_mac(mac, ESP_MAC_WIFI_STA);
+      gfx.printf("MAC  : %02X:%02X:%02X:%02X:%02X:%02X", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+      gfx.setTextColor(wifiLastDisconnectReason ? TFT_ORANGE : th.textMuted, th.card);
       gfx.setCursor(18, 116);
-      gfx.printf("Ethernet: %s", ethConnected ? ethIpStr : (ethHardwarePresent ? "Link Down" : "W5500 ERR (SPI)"));
+      gfx.printf("State: %s", apModeActive ? "AP Setup (MP3-Setup)" : (wifiHasIp ? "Connected" : wifiLastErrorStr));
       gfx.setTextColor(th.textMuted, th.card);
       gfx.setCursor(18, 134);
-      gfx.printf("mDNS: http://%s.local", config.mdns_name.c_str());
+      gfx.printf("mDNS : http://%s.local", config.mdns_name.c_str());
 
       gfx.fillRoundRect(10, 178, 300, 48, 6, th.accent);
       gfx.setTextColor(TFT_BLACK, th.accent);
       gfx.setCursor(92, 198);
       gfx.print("Retry Saved Wi-Fi");
+    } else if (displaySubMenu == MENU_NET_ETH) {
+      gfx.fillRoundRect(10, 34, 300, 178, 6, th.card);
+      gfx.setTextColor(ethHardwarePresent ? th.accent : TFT_ORANGE, th.card);
+      gfx.setCursor(18, 42);
+      gfx.print("Ethernet Details  (< Top bar: Back)");
+      gfx.setTextColor(th.textMain, th.card);
+      gfx.setCursor(18, 64);
+      gfx.printf("Chip : W5500 (%s)", ethHardwarePresent ? "Detected" : "ERR: SPI");
+      gfx.setCursor(18, 84);
+      gfx.printf("Link : %s (%s)", ethConnected ? "UP" : "DOWN", config.eth_dhcp_enabled ? "DHCP" : "Static");
+      gfx.setCursor(18, 104);
+      gfx.printf("IP   : %s", ethConnected ? ethIpStr : "0.0.0.0");
+      gfx.setCursor(18, 124);
+      uint8_t emac[6] = {};
+      esp_read_mac(emac, ESP_MAC_ETH);
+      gfx.printf("MAC  : %02X:%02X:%02X:%02X:%02X:%02X", emac[0], emac[1], emac[2], emac[3], emac[4], emac[5]);
+      gfx.setTextColor(th.textMuted, th.card);
+      gfx.setCursor(18, 144);
+      gfx.printf("GW   : %s", config.eth_gateway.c_str());
+      gfx.setCursor(18, 164);
+      gfx.printf("Mask : %s", config.eth_subnet.c_str());
     } else if (displaySubMenu == MENU_HARDWARE) {
       gfx.fillRoundRect(10, 34, 300, 192, 6, th.card);
       gfx.setTextColor(th.accent, th.card);
@@ -1001,7 +1047,9 @@ inline void processDisplayAndTouch() {
     if (displayMenuMode) {
       displayMenuLastTouchMs = millis();
       if (t.y < 28) {
-        if (displaySubMenu != MENU_HOME) {
+        if (displaySubMenu == MENU_NET_WIFI || displaySubMenu == MENU_NET_ETH) {
+          displaySubMenu = MENU_NETWORK;
+        } else if (displaySubMenu != MENU_HOME) {
           displaySubMenu = MENU_HOME;
         } else {
           displayMenuMode = false;
@@ -1016,6 +1064,9 @@ inline void processDisplayAndTouch() {
         else if (row == 2 && col == 0) displaySubMenu = MENU_LEDS;
         else                           displaySubMenu = MENU_HELP;
       } else if (displaySubMenu == MENU_NETWORK) {
+        if (t.y >= 34 && t.y < 120) displaySubMenu = MENU_NET_WIFI;
+        else if (t.y >= 126 && t.y < 216) displaySubMenu = MENU_NET_ETH;
+      } else if (displaySubMenu == MENU_NET_WIFI) {
         if (t.y >= 178) {
           wifiRetrySaved();
         }

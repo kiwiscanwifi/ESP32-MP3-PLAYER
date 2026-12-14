@@ -36,14 +36,18 @@ void wifiAndIpEventHandler(void* arg, esp_event_base_t eventBase, int32_t eventI
       uint8_t reason = dis ? dis->reason : 0;
       wifiLastDisconnectReason = reason;
       switch (reason) {
-        case 2:   snprintf(wifiLastErrorStr, sizeof(wifiLastErrorStr), "Auth expire (%u)", reason); break;
+        case 1:   snprintf(wifiLastErrorStr, sizeof(wifiLastErrorStr), "Unspecified (%u)", reason); break;
+        case 2:   snprintf(wifiLastErrorStr, sizeof(wifiLastErrorStr), "Auth expired (%u)", reason); break;
+        case 4:   snprintf(wifiLastErrorStr, sizeof(wifiLastErrorStr), "Inactivity (%u)", reason); break;
+        case 5:   snprintf(wifiLastErrorStr, sizeof(wifiLastErrorStr), "AP full (%u)", reason); break;
+        case 8:   snprintf(wifiLastErrorStr, sizeof(wifiLastErrorStr), "Left AP (%u)", reason); break;
         case 15:  snprintf(wifiLastErrorStr, sizeof(wifiLastErrorStr), "Bad pass/4way (%u)", reason); break;
         case 201: snprintf(wifiLastErrorStr, sizeof(wifiLastErrorStr), "No AP found (%u)", reason); break;
         case 202: snprintf(wifiLastErrorStr, sizeof(wifiLastErrorStr), "Auth fail (%u)", reason); break;
         case 203: snprintf(wifiLastErrorStr, sizeof(wifiLastErrorStr), "Assoc fail (%u)", reason); break;
         case 204: snprintf(wifiLastErrorStr, sizeof(wifiLastErrorStr), "Handshake TO (%u)", reason); break;
         case 205: snprintf(wifiLastErrorStr, sizeof(wifiLastErrorStr), "Conn fail (%u)", reason); break;
-        default:  snprintf(wifiLastErrorStr, sizeof(wifiLastErrorStr), "Reason %u", reason); break;
+        default:  snprintf(wifiLastErrorStr, sizeof(wifiLastErrorStr), "Code %u", reason); break;
       }
       Serial.printf("[WIFI] STA disconnected (reason=%u)\n", reason);
       wifiStaConnected = false;
