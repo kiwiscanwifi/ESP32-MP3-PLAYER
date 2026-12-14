@@ -113,32 +113,89 @@ inline RgbColor vuBarColor(int levelIdx) {
   return LED_RED;
 }
 
+inline RgbColor ledPresetColor() {
+  if (config.led_color == "green")  return LED_GREEN;
+  if (config.led_color == "purple") return LED_PURPLE;
+  if (config.led_color == "orange") return LED_ORANGE;
+  if (config.led_color == "red")    return LED_RED;
+  if (config.led_color == "white")  return LED_WHITE;
+  return LED_CYAN;
+}
+
+inline RgbColor ledHueWheel(uint8_t pos) {
+  pos = 255 - pos;
+  if (pos < 85) return {static_cast<uint8_t>(255 - pos * 3), 0, static_cast<uint8_t>(pos * 3)};
+  if (pos < 170) { pos -= 85; return {0, static_cast<uint8_t>(pos * 3), static_cast<uint8_t>(255 - pos * 3)}; }
+  pos -= 170;
+  return {static_cast<uint8_t>(pos * 3), static_cast<uint8_t>(255 - pos * 3), 0};
+}
+
 /**
- * @brief Status leds process vu.
+ * @brief Status leds process vu and kid-friendly animated effects.
  */
 inline void statusLedsProcessVu() {
-  if (!statusLedsInited) return;
-  if (config.led_mode != "vu" || !isPlaying || isMuted || ledOverrideActive) return;
+  if (!statusLedsInited || ledOverrideActive || config.led_mode == "off" || config.led_mode == "status") return;
 
   unsigned long now = millis();
   if (now - statusLedLastVuMs < 50UL) return; // ~20 Hz refresh
   statusLedLastVuMs = now;
 
-  // Map 0..32767 peak to 0..5 LEDs per side (safe for LED_COUNT < 10)
+  if (config.led_mode == "vu") {
+    if (!isPlaying || isMuted) return;
 #if LED_COUNT >= 10
-  int rightLvl = constrain(static_cast<int>((static_cast<uint32_t>(audioPeakR) * 5U) / 20000U), 0, 5);
-  int leftLvl  = constrain(static_cast<int>((static_cast<uint32_t>(audioPeakL) * 5U) / 20000U), 0, 5);
-
-  // Right side: LEDs 0..4 (bottom-to-top); Left side: LEDs 9..5 (bottom-to-top)
-  for (int i = 0; i < 5; i++) {
-    statusLedFrame[i] = (i < rightLvl) ? vuBarColor(i) : LED_BLACK;
-    statusLedFrame[9 - i] = (i < leftLvl) ? vuBarColor(i) : LED_BLACK;
-  }
+    int rightLvl = constrain(static_cast<int>((static_cast<uint32_t>(audioPeakR) * 5U) / 20000U), 0, 5);
+    int leftLvl  = constrain(static_cast<int>((static_cast<uint32_t>(audioPeakL) * 5U) / 20000U), 0, 5);
+    for (int i = 0; i < 5; i++) {
+      statusLedFrame[i] = (i < rightLvl) ? vuBarColor(i) : LED_BLACK;
+      statusLedFrame[9 - i] = (i < leftLvl) ? vuBarColor(i) : LED_BLACK;
+    }
 #else
-  uint16_t peak = max(audioPeakL, audioPeakR);
-  int lvl = constrain(static_cast<int>((static_cast<uint32_t>(peak) * 5U) / 20000U), 0, 5);
-  statusLedFrame[0] = (lvl > 0) ? vuBarColor(lvl - 1) : LED_BLACK;
+    uint16_t peak = max(audioPeakL, audioPeakR);
+    int lvl = constrain(static_cast<int>((static_cast<uint32_t>(peak) * 5U) / 20000U), 0, 5);
+    statusLedFrame[0] = (lvl > 0) ? vuBarColor(lvl - 1) : LED_BLACK;
 #endif
+  } else if (config.led_mode == "strobe") {
+    uint16_t peak = (isPlaying && !isMuted) ? max(audioPeakL, audioPeakR) : 0;
+    RgbColor c = (peak > 9000) ? ledPresetColor() : LED_BLACK;
+    for (int i = 0; i < LED_COUNT; i++) statusLedFrame[i] = c;
+  } else if (config.led_mode == "party") {
+    uint16_t peak = (isPlaying && !isMuted) ? max(audioPeakL, audioPeakR) : 0;
+    uint8_t baseHue = static_cast<uint8_t>((now / 25UL) & 0xFF);
+    for (int i = 0; i < LED_COUNT; i++) {
+      statusLedFrame[i] = (peak > 4500 || !isPlaying) ? ledHueWheel(static_cast<uint8_t>(baseHue + i * 28)) : LED_BLACK;
+    }
+  } else if (config.led_mode == "rainbow") {
+    uint8_t baseHue = static_cast<uint8_t>((now / 30UL) & 0xFF);
+    for (int i = 0; i < LED_COUNT; i++) {
+      statusLedFrame[i] = ledHueWheel(static_cast<uint8_t>(baseHue + i * 24));
+    }
+  } else if (config.led_mode == "sparkle") {
+    for (int i = 0; i < LED_COUNT; i++) {
+      statusLedFrame[i] = (random(0, 10) == 0) ? ledHueWheel(static_cast<uint8_t>(random(0, 256))) : LED_BLACK;
+    }
+  } else if (config.led_mode == "fire") {
+    for (int i = 0; i < LED_COUNT; i++) {
+      uint8_t r = static_cast<uint8_t>(random(150, 256));
+      uint8_t g = static_cast<uint8_t>(random(20, 95));
+      statusLedFrame[i] = {r, g, 0};
+    }
+  } else if (config.led_mode == "breathe") {
+    uint32_t phase = (now / 20UL) % 200UL;
+    uint8_t scale = static_cast<uint8_t>((phase < 100UL) ? (phase * 255UL / 100UL) : ((200UL - phase) * 255UL / 100UL));
+    RgbColor base = ledPresetColor();
+    RgbColor c = {
+      static_cast<uint8_t>((static_cast<uint16_t>(base.r) * scale) / 255U),
+      static_cast<uint8_t>((static_cast<uint16_t>(base.g) * scale) / 255U),
+      static_cast<uint8_t>((static_cast<uint16_t>(base.b) * scale) / 255U)
+    };
+    for (int i = 0; i < LED_COUNT; i++) statusLedFrame[i] = c;
+  } else if (config.led_mode == "siren") {
+    bool phase = ((now / 220UL) % 2UL) == 0;
+    for (int i = 0; i < LED_COUNT; i++) {
+      bool leftSide = (i >= (LED_COUNT / 2));
+      statusLedFrame[i] = (leftSide == phase) ? LED_RED : LED_BLUE;
+    }
+  }
 
   bool changed = false;
   for (int i = 0; i < LED_COUNT; i++) {

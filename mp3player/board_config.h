@@ -49,7 +49,7 @@ namespace NetDefaults {
   static constexpr const char* SUBNET         = "255.255.255.0";
   static constexpr const char* DNS_SERVER     = "192.168.0.1";
   static constexpr const char* NTP_SERVER     = NET_DEFAULT_NTP_STR;
-  static constexpr const char* AP_SETUP_SSID  = "ATOM-MP3-Setup";
+  static constexpr const char* AP_SETUP_SSID  = "MP3-Setup";
   static constexpr const char* AP_SETUP_IP    = "192.168.4.1";
 }
 

@@ -124,6 +124,8 @@ static char currentIpStr[20]          = "0.0.0.0";
 static char wifiIpStr[20]             = "0.0.0.0";
 static char ethIpStr[20]              = "0.0.0.0";
 static char ntpServerBuf[64]          = NET_DEFAULT_NTP_STR;
+static volatile uint8_t wifiLastDisconnectReason = 0;
+static char wifiLastErrorStr[32]      = "None";
 
 // MicroSD Storage & Diagnostic Logger State
 static bool sdMounted                 = false;

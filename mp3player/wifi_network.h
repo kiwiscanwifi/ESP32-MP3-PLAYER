@@ -33,7 +33,19 @@ void wifiAndIpEventHandler(void* arg, esp_event_base_t eventBase, int32_t eventI
       }
     } else if (eventId == WIFI_EVENT_STA_DISCONNECTED) {
       wifi_event_sta_disconnected_t* dis = reinterpret_cast<wifi_event_sta_disconnected_t*>(eventData);
-      Serial.printf("[WIFI] STA disconnected (reason=%u)\n", dis ? dis->reason : 0);
+      uint8_t reason = dis ? dis->reason : 0;
+      wifiLastDisconnectReason = reason;
+      switch (reason) {
+        case 2:   snprintf(wifiLastErrorStr, sizeof(wifiLastErrorStr), "Auth expire (%u)", reason); break;
+        case 15:  snprintf(wifiLastErrorStr, sizeof(wifiLastErrorStr), "Bad pass/4way (%u)", reason); break;
+        case 201: snprintf(wifiLastErrorStr, sizeof(wifiLastErrorStr), "No AP found (%u)", reason); break;
+        case 202: snprintf(wifiLastErrorStr, sizeof(wifiLastErrorStr), "Auth fail (%u)", reason); break;
+        case 203: snprintf(wifiLastErrorStr, sizeof(wifiLastErrorStr), "Assoc fail (%u)", reason); break;
+        case 204: snprintf(wifiLastErrorStr, sizeof(wifiLastErrorStr), "Handshake TO (%u)", reason); break;
+        case 205: snprintf(wifiLastErrorStr, sizeof(wifiLastErrorStr), "Conn fail (%u)", reason); break;
+        default:  snprintf(wifiLastErrorStr, sizeof(wifiLastErrorStr), "Reason %u", reason); break;
+      }
+      Serial.printf("[WIFI] STA disconnected (reason=%u)\n", reason);
       wifiStaConnected = false;
       wifiHasIp = false;
       wifiRetryNeeded = true;
@@ -53,6 +65,8 @@ void wifiAndIpEventHandler(void* arg, esp_event_base_t eventBase, int32_t eventI
     wifiHasIp = true;
     wifiRetryNeeded = false;
     wifiDisconnectedSinceMs = 0;
+    wifiLastDisconnectReason = 0;
+    strlcpy(wifiLastErrorStr, "None", sizeof(wifiLastErrorStr));
   }
 }
 
@@ -258,4 +272,20 @@ void processWiFiRecovery() {
     Serial.println("[WIFI] Connection dropped, triggering non-blocking reconnect...");
     esp_wifi_connect();
   }
+}
+
+/** @brief Retry Wi-Fi connection using saved credentials (tears down AP setup mode if active). */
+inline void wifiRetrySaved() {
+  if (config.wifi_ssid.length() == 0) {
+    strlcpy(wifiLastErrorStr, "No SSID saved", sizeof(wifiLastErrorStr));
+    return;
+  }
+  if (apModeActive && apDnsStarted) {
+    apDnsServer.stop();
+    apDnsStarted = false;
+  }
+  apModeActive = false;
+  wifiLastDisconnectReason = 0;
+  strlcpy(wifiLastErrorStr, "Retrying...", sizeof(wifiLastErrorStr));
+  setupWiFi();
 }

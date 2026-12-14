@@ -92,7 +92,8 @@ struct AppConfig {
   String display_touch_profile  = "studio";
   std::map<String, String> display_touch_map;
   // Core2 AWS Side SK6812 LEDs
-  String led_mode               = "status"; // "status" | "vu" | "off"
+  String led_mode               = "status"; // "status" | "vu" | "strobe" | "party" | "rainbow" | "sparkle" | "fire" | "breathe" | "siren" | "off"
+  String led_color              = "cyan";   // "cyan" | "green" | "purple" | "orange" | "red" | "white"
   int led_brightness            = 40;       // 0..100
   // CI1302 Offline Voice Recognition (ASR)
   bool asr_enabled              = true;
@@ -414,7 +415,8 @@ public:
     readEnum("display_clock_face",    cfg.display_clock_face,    {"digital", "analog", "retro"});
     readEnum("display_nav_layout",    cfg.display_nav_layout,    {"bottom", "side_right", "side_left", "buttons_only"});
     readEnum("display_touch_profile", cfg.display_touch_profile, {"studio", "spoken", "bedside", "locked"});
-    readEnum("led_mode",              cfg.led_mode,              {"status", "vu", "off"});
+    readEnum("led_mode",              cfg.led_mode,              {"status", "vu", "strobe", "party", "rainbow", "sparkle", "fire", "breathe", "siren", "off"});
+    readEnum("led_color",             cfg.led_color,             {"cyan", "green", "purple", "orange", "red", "white"});
 
     if (doc["log_levels"].is<JsonObject>()) {
       JsonObjectConst ll = doc["log_levels"].as<JsonObjectConst>();
