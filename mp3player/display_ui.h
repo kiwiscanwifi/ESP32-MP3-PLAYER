@@ -58,14 +58,52 @@ void saveConfigLocked();
  */
 void updateStatusLed();
 void wifiRetrySaved();
+void wifiStartApMode();
 extern String asrLastPhrase;
 extern String asrLastAction;
 extern unsigned long asrLastMs;
 
-inline void playUiChime(uint16_t freq = 1000, uint16_t ms = 35) {
-  if (!config.internal_speaker_enabled || isPlaying) return;
+enum UiSoundType { UI_SND_TAP = 0, UI_SND_SUCCESS, UI_SND_WARNING, UI_SND_ERROR };
+
+inline void playPcmTone(uint16_t freqStart, uint16_t freqEnd, uint16_t ms, uint16_t amp = 7000) {
+  static int16_t pcmBuf[1200];
+  const uint32_t sampleRate = 16000;
+  uint32_t samples = min<uint32_t>(1200, (sampleRate * ms) / 1000UL);
+  if (samples == 0) return;
+  float phase = 0.0f;
+  for (uint32_t i = 0; i < samples; i++) {
+    float t = static_cast<float>(i) / static_cast<float>(samples);
+    float f = freqStart + (static_cast<float>(freqEnd) - static_cast<float>(freqStart)) * t;
+    float env = (1.0f - t) * (i < 32 ? (static_cast<float>(i) / 32.0f) : 1.0f);
+    phase += 2.0f * 3.14159265f * f / static_cast<float>(sampleRate);
+    pcmBuf[i] = static_cast<int16_t>(sinf(phase) * static_cast<float>(amp) * env);
+  }
   if (!M5.Speaker.isEnabled()) M5.Speaker.begin();
-  M5.Speaker.tone(freq, ms);
+  M5.Speaker.playRaw(pcmBuf, samples, sampleRate, false, 1, 0, true);
+}
+
+inline void playUiSound(UiSoundType type, bool force = false) {
+  if (!force && (!config.internal_speaker_enabled || isPlaying)) return;
+  if (type == UI_SND_SUCCESS) {
+    playPcmTone(880, 880, 55, 8000);
+    playPcmTone(1320, 1320, 75, 8500);
+  } else if (type == UI_SND_WARNING) {
+    playPcmTone(660, 587, 70, 7500);
+  } else if (type == UI_SND_ERROR) {
+    playPcmTone(440, 330, 75, 8500);
+    playPcmTone(330, 260, 75, 8500);
+  } else {
+    if (config.ui_tap_sound == "off") return;
+    if (config.ui_tap_sound == "crystal")         playPcmTone(1760, 1760, 40, 6500);
+    else if (config.ui_tap_sound == "woodblock")  playPcmTone(820, 760, 22, 7500);
+    else if (config.ui_tap_sound == "retro_blip") playPcmTone(660, 990, 28, 6500);
+    else                                          playPcmTone(420, 620, 18, 6500);
+  }
+}
+
+inline void playUiChime(uint16_t freq = 1000, uint16_t ms = 35) {
+  (void)freq; (void)ms;
+  playUiSound(UI_SND_TAP);
 }
 /**
  * @brief Get track full path.
@@ -90,7 +128,7 @@ static bool displayRtcSyncedToNtp = false;
 static uint16_t displayCassetteAngle = 0;
 static int displayTouchStartX = -1, displayTouchStartY = -1;
 static bool displayTouchActive = false;
-enum DisplaySubMenu { MENU_HOME = 0, MENU_NETWORK, MENU_NET_WIFI, MENU_NET_ETH, MENU_HARDWARE, MENU_AUDIO, MENU_DISPLAY, MENU_LEDS, MENU_HELP };
+enum DisplaySubMenu { MENU_HOME = 0, MENU_NETWORK, MENU_NET_WIFI, MENU_NET_ETH, MENU_HARDWARE, MENU_TOOLS, MENU_AUDIO, MENU_DISPLAY, MENU_LEDS, MENU_HELP };
 static DisplaySubMenu displaySubMenu = MENU_HOME;
 static uint8_t displayHelpPage = 0;
 static uint32_t displayMenuLastTouchMs = 0;
@@ -257,10 +295,11 @@ inline void initBoardHardware() {
   cfg.clear_display = true;
   cfg.internal_imu  = false;
   cfg.internal_mic  = false;
-  cfg.internal_spk  = false; // i2s_audio.h owns I2S_NUM_0
+  cfg.internal_spk  = true;
   cfg.external_spk  = false;
   cfg.internal_rtc  = true;
   M5.begin(cfg);
+  M5.Speaker.setVolume(200);
   M5.Display.setRotation(0);
   M5.Display.fillScreen(TFT_BLACK);
 
@@ -545,11 +584,12 @@ inline void renderDisplayFrame() {
       gfx.printf("%d%%", bat);
     }
   }
-  // Tappable Menu pill on top-right
-  gfx.fillRoundRect(284, 4, 32, 18, 4, displayMenuMode ? th.accent : th.card);
+  // Tappable Menu pill on top-right (enlarged for easy tapping)
+  gfx.fillRoundRect(266, 2, 50, 22, 5, displayMenuMode ? th.accent : th.card);
   gfx.setTextColor(displayMenuMode ? TFT_BLACK : th.textMain, displayMenuMode ? th.accent : th.card);
-  gfx.setCursor(288, 9);
+  gfx.setCursor(276, 8);
   gfx.print("Menu");
+  gfx.setTextFont(config.display_font_size == 1 ? 1 : 2);
 
   // Quick Menu & Device Info Overlay
   if (displayMenuMode) {
@@ -645,12 +685,20 @@ inline void renderDisplayFrame() {
       gfx.printf("State: %s", apModeActive ? "AP Setup (MP3-Setup)" : (wifiHasIp ? "Connected" : wifiLastErrorStr));
       gfx.setTextColor(th.textMuted, th.card);
       gfx.setCursor(18, 134);
-      gfx.printf("mDNS : http://%s.local", config.mdns_name.c_str());
+      gfx.printf("Up: %lus | Dn: %lus",
+                 wifiLastConnectedMs ? static_cast<unsigned long>((millis() - wifiLastConnectedMs) / 1000UL) : 0UL,
+                 wifiLastDisconnectedMs ? static_cast<unsigned long>((millis() - wifiLastDisconnectedMs) / 1000UL) : 0UL);
 
-      gfx.fillRoundRect(10, 178, 300, 48, 6, th.accent);
+      gfx.fillRoundRect(10, 178, 145, 48, 6, th.accent);
       gfx.setTextColor(TFT_BLACK, th.accent);
-      gfx.setCursor(92, 198);
-      gfx.print("Retry Saved Wi-Fi");
+      gfx.setCursor(32, 198);
+      gfx.print("Retry Wi-Fi");
+
+      gfx.fillRoundRect(165, 178, 145, 48, 6, th.card);
+      gfx.drawRoundRect(165, 178, 145, 48, 6, th.accent);
+      gfx.setTextColor(th.textMain, th.card);
+      gfx.setCursor(184, 198);
+      gfx.print(apModeActive ? "Client Mode" : "AP Mode");
     } else if (displaySubMenu == MENU_NET_ETH) {
       gfx.fillRoundRect(10, 34, 300, 178, 6, th.card);
       gfx.setTextColor(ethHardwarePresent ? th.accent : TFT_ORANGE, th.card);
@@ -671,7 +719,9 @@ inline void renderDisplayFrame() {
       gfx.setCursor(18, 144);
       gfx.printf("GW   : %s", config.eth_gateway.c_str());
       gfx.setCursor(18, 164);
-      gfx.printf("Mask : %s", config.eth_subnet.c_str());
+      gfx.printf("Up: %lus | Dn: %lus",
+                 ethLastConnectedMs ? static_cast<unsigned long>((millis() - ethLastConnectedMs) / 1000UL) : 0UL,
+                 ethLastDisconnectedMs ? static_cast<unsigned long>((millis() - ethLastDisconnectedMs) / 1000UL) : 0UL);
     } else if (displaySubMenu == MENU_HARDWARE) {
       gfx.fillRoundRect(10, 34, 300, 192, 6, th.card);
       gfx.setTextColor(th.accent, th.card);
@@ -697,37 +747,75 @@ inline void renderDisplayFrame() {
       gfx.printf("Free PSRAM: %u KB  |  Heap: %u KB",
                  static_cast<unsigned>(ESP.getFreePsram() / 1024U),
                  static_cast<unsigned>(ESP.getFreeHeap() / 1024U));
-    } else if (displaySubMenu == MENU_AUDIO) {
-      gfx.fillRoundRect(10, 34, 300, 56, 6, th.card);
+      gfx.fillRoundRect(10, 192, 300, 34, 6, th.accent);
+      gfx.setTextColor(TFT_BLACK, th.accent);
+      gfx.setCursor(76, 204);
+      gfx.print("Tools (Reboot / Shutdown) >");
+    } else if (displaySubMenu == MENU_TOOLS) {
+      uint32_t upSec = millis() / 1000UL;
+      gfx.fillRoundRect(10, 34, 300, 86, 6, th.card);
       gfx.setTextColor(th.accent, th.card);
-      gfx.setCursor(18, 42);
-      gfx.printf("Audio Output: %s  (tap)", config.audio_output.c_str());
-      gfx.setTextColor(th.textMuted, th.card);
-      gfx.setCursor(18, 62);
-      gfx.printf("ES8388: %s | Vol:%d%%", es8388Detected ? "OK" : "ERR", currentVolume);
-
-      gfx.fillRoundRect(10, 100, 300, 56, 6, th.card);
+      gfx.setCursor(18, 44);
+      gfx.print("System Tools  (< Top bar: Back)");
       gfx.setTextColor(th.textMain, th.card);
-      gfx.setCursor(18, 118);
+      gfx.setCursor(18, 72);
+      gfx.printf("Uptime: %luh %lum %lus",
+                 static_cast<unsigned long>(upSec / 3600UL),
+                 static_cast<unsigned long>((upSec % 3600UL) / 60UL),
+                 static_cast<unsigned long>(upSec % 60UL));
+
+      gfx.fillRoundRect(10, 134, 145, 72, 6, th.accent);
+      gfx.setTextColor(TFT_BLACK, th.accent);
+      gfx.setCursor(52, 164);
+      gfx.print("Reboot");
+
+      gfx.fillRoundRect(165, 134, 145, 72, 6, TFT_RED);
+      gfx.setTextColor(TFT_WHITE, TFT_RED);
+      gfx.setCursor(198, 164);
+      gfx.print("Shutdown");
+    } else if (displaySubMenu == MENU_AUDIO) {
+      gfx.fillRoundRect(10, 32, 300, 42, 6, th.card);
+      gfx.setTextColor(th.accent, th.card);
+      gfx.setCursor(18, 46);
+      gfx.printf("Output: %s  (Vol:%d%%)", config.audio_output.c_str(), currentVolume);
+
+      gfx.fillRoundRect(10, 80, 300, 42, 6, th.card);
+      gfx.setTextColor(th.textMain, th.card);
+      gfx.setCursor(18, 94);
       gfx.printf("Built-in Speaker: %s  (tap)", config.internal_speaker_enabled ? "ON" : "OFF");
 
-      gfx.fillRoundRect(10, 168, 300, 48, 6, th.accent);
-      gfx.setTextColor(TFT_BLACK, th.accent);
-      gfx.setCursor(108, 188);
-      gfx.print("Test Speaker");
-    } else if (displaySubMenu == MENU_DISPLAY) {
-      gfx.fillRoundRect(10, 34, 300, 52, 6, th.card);
+      gfx.fillRoundRect(10, 128, 300, 42, 6, th.card);
       gfx.setTextColor(th.textMain, th.card);
-      gfx.setCursor(18, 55);
-      gfx.printf("Screen View: %s  (tap to cycle)", styleSnap.c_str());
+      gfx.setCursor(18, 142);
+      gfx.printf("Tap Sound: %s  (tap)", config.ui_tap_sound.c_str());
 
-      gfx.fillRoundRect(10, 96, 300, 52, 6, th.card);
-      gfx.setCursor(18, 117);
-      gfx.printf("Brightness: %d%%  (tap to step)", config.display_brightness);
+      gfx.fillRoundRect(10, 178, 145, 44, 6, th.card);
+      gfx.drawRoundRect(10, 178, 145, 44, 6, th.accent);
+      gfx.setTextColor(th.textMain, th.card);
+      gfx.setCursor(26, 194);
+      gfx.print("Test Selected");
 
-      gfx.fillRoundRect(10, 158, 300, 52, 6, th.card);
-      gfx.setCursor(18, 179);
-      gfx.printf("Orientation: %d deg  (tap to flip)", config.display_rotation);
+      gfx.fillRoundRect(165, 178, 145, 44, 6, th.accent);
+      gfx.setTextColor(TFT_BLACK, th.accent);
+      gfx.setCursor(184, 194);
+      gfx.print("Test Built-in");
+    } else if (displaySubMenu == MENU_DISPLAY) {
+      gfx.fillRoundRect(10, 32, 300, 42, 6, th.card);
+      gfx.setTextColor(th.textMain, th.card);
+      gfx.setCursor(18, 46);
+      gfx.printf("Screen View: %s", styleSnap.c_str());
+
+      gfx.fillRoundRect(10, 80, 300, 42, 6, th.card);
+      gfx.setCursor(18, 94);
+      gfx.printf("Brightness: %d%%", config.display_brightness);
+
+      gfx.fillRoundRect(10, 128, 300, 42, 6, th.card);
+      gfx.setCursor(18, 142);
+      gfx.printf("Orientation: %d deg", config.display_rotation);
+
+      gfx.fillRoundRect(10, 176, 300, 42, 6, th.card);
+      gfx.setCursor(18, 190);
+      gfx.printf("Font Size: %s", config.display_font_size == 1 ? "Normal" : "Large");
     } else if (displaySubMenu == MENU_LEDS) {
       gfx.fillRoundRect(10, 34, 300, 52, 6, th.card);
       gfx.setTextColor(th.textMain, th.card);
@@ -768,9 +856,9 @@ inline void renderDisplayFrame() {
         gfx.setTextColor(th.textMuted, th.card);
         gfx.setCursor(18, 134);
         if (asrLastMs > 0) {
-          gfx.printf("Last heard: %lus ago", static_cast<unsigned long>((millis() - asrLastMs) / 1000UL));
+          gfx.printf("Last: %lus ago | Raw: %s", static_cast<unsigned long>((millis() - asrLastMs) / 1000UL), asrLastRawHex);
         } else {
-          gfx.print("No voice command heard yet.");
+          gfx.printf("Waiting... | Raw: %s", asrLastRawHex);
         }
       } else {
         gfx.print("Controls & Wi-Fi Setup");
@@ -907,18 +995,38 @@ inline void renderDisplayFrame() {
   int stageX = (navSnap == "side_left") ? 52 : 0;
 
   if (styleSnap == "cassette") {
-    gfx.fillRoundRect(stageX + 20, stageY + 12, stageW - 40, 102, 8, th.card);
-    gfx.drawRoundRect(stageX + 20, stageY + 12, stageW - 40, 102, 8, th.border);
-    int rx1 = stageX + stageW / 2 - 52;
-    int rx2 = stageX + stageW / 2 + 52;
-    int ry  = stageY + 62;
+    int cx = stageX + 16, cy = stageY + 8, cw = stageW - 32, ch = 110;
+    gfx.fillRoundRect(cx, cy, cw, ch, 8, th.card);
+    gfx.drawRoundRect(cx, cy, cw, ch, 8, th.border);
+    // Corner screws
+    for (int sx : {cx + 7, cx + cw - 7}) {
+      for (int sy : {cy + 7, cy + ch - 7}) gfx.fillCircle(sx, sy, 2, th.textMuted);
+    }
+    // Top label strip
+    gfx.fillRoundRect(cx + 18, cy + 8, cw - 36, 20, 3, th.bg);
+    gfx.setTextColor(th.accent, th.bg);
+    gfx.setCursor(cx + 24, cy + 12);
+    gfx.print("SIDE A");
+    // Recessed tape window
+    gfx.fillRoundRect(cx + 32, cy + 34, cw - 64, 52, 6, th.bg);
+    gfx.drawRoundRect(cx + 32, cy + 34, cw - 64, 52, 6, th.border);
+    int rx1 = stageX + stageW / 2 - 48;
+    int rx2 = stageX + stageW / 2 + 48;
+    int ry  = cy + 60;
     if (playingSnap) displayCassetteAngle = (displayCassetteAngle + 15) % 360;
     for (int rx : {rx1, rx2}) {
-      gfx.drawCircle(rx, ry, 20, th.accent);
+      gfx.drawCircle(rx, ry, 20, th.textMuted);
+      gfx.drawCircle(rx, ry, 14, th.accent);
       gfx.fillCircle(rx, ry, 5, th.textMain);
-      float rad = displayCassetteAngle * 0.0174533f;
-      gfx.drawLine(rx, ry, rx + static_cast<int>(cosf(rad) * 16), ry + static_cast<int>(sinf(rad) * 16), th.accent);
+      for (int sp = 0; sp < 6; sp++) {
+        float rad = (displayCassetteAngle + sp * 60) * 0.0174533f;
+        gfx.drawLine(rx, ry, rx + static_cast<int>(cosf(rad) * 13), ry + static_cast<int>(sinf(rad) * 13), th.accent);
+      }
     }
+    // Bottom capstan housing
+    gfx.fillRoundRect(cx + 56, cy + ch - 18, cw - 112, 14, 3, th.bg);
+    gfx.fillCircle(cx + 76, cy + ch - 11, 3, th.textMuted);
+    gfx.fillCircle(cx + cw - 76, cy + ch - 11, 3, th.textMuted);
   } else if (styleSnap == "vu_meter") {
     int lPct = min(100, static_cast<int>((audioPeakL * 100UL) / 32767UL));
     int rPct = min(100, static_cast<int>((audioPeakR * 100UL) / 32767UL));
@@ -1046,9 +1154,12 @@ inline void processDisplayAndTouch() {
 
     if (displayMenuMode) {
       displayMenuLastTouchMs = millis();
-      if (t.y < 28) {
+      playUiSound(UI_SND_TAP);
+      if (t.y < 30) {
         if (displaySubMenu == MENU_NET_WIFI || displaySubMenu == MENU_NET_ETH) {
           displaySubMenu = MENU_NETWORK;
+        } else if (displaySubMenu == MENU_TOOLS) {
+          displaySubMenu = MENU_HARDWARE;
         } else if (displaySubMenu != MENU_HOME) {
           displaySubMenu = MENU_HOME;
         } else {
@@ -1068,10 +1179,56 @@ inline void processDisplayAndTouch() {
         else if (t.y >= 126 && t.y < 216) displaySubMenu = MENU_NET_ETH;
       } else if (displaySubMenu == MENU_NET_WIFI) {
         if (t.y >= 178) {
-          wifiRetrySaved();
+          if (t.x < 160) {
+            M5.Display.fillScreen(TFT_BLACK);
+            M5.Display.setTextColor(TFT_CYAN, TFT_BLACK);
+            M5.Display.setTextSize(2);
+            M5.Display.setCursor(20, 80);
+            M5.Display.println("Connecting Wi-Fi...");
+            M5.Display.setTextSize(1);
+            M5.Display.setCursor(20, 115);
+            M5.Display.printf("SSID: %s", config.wifi_ssid.c_str());
+            wifiRetrySaved();
+            M5.Display.fillScreen(TFT_BLACK);
+            M5.Display.setTextSize(2);
+            M5.Display.setCursor(20, 80);
+            if (wifiHasIp) {
+              M5.Display.setTextColor(TFT_GREEN, TFT_BLACK);
+              M5.Display.println("Wi-Fi Connected!");
+              M5.Display.setTextSize(1);
+              M5.Display.setCursor(20, 115);
+              M5.Display.printf("IP: %s", wifiIpStr);
+              playUiSound(UI_SND_SUCCESS);
+            } else {
+              M5.Display.setTextColor(TFT_RED, TFT_BLACK);
+              M5.Display.println("Wi-Fi Failed");
+              M5.Display.setTextSize(1);
+              M5.Display.setCursor(20, 115);
+              M5.Display.print(wifiLastErrorStr);
+              playUiSound(UI_SND_ERROR);
+            }
+            delay(1800);
+          } else {
+            if (apModeActive) wifiRetrySaved();
+            else wifiStartApMode();
+          }
+        }
+      } else if (displaySubMenu == MENU_HARDWARE) {
+        if (t.y >= 190) displaySubMenu = MENU_TOOLS;
+      } else if (displaySubMenu == MENU_TOOLS) {
+        if (t.y >= 134 && t.y < 210) {
+          if (t.x < 160) {
+            playUiSound(UI_SND_WARNING, true);
+            delay(150);
+            ESP.restart();
+          } else {
+            playUiSound(UI_SND_WARNING, true);
+            delay(150);
+            M5.Power.powerOff();
+          }
         }
       } else if (displaySubMenu == MENU_AUDIO) {
-        if (t.y >= 34 && t.y < 92) {
+        if (t.y >= 32 && t.y < 76) {
           const char* nextOut = "i2s";
           if (config.audio_output == "i2s") nextOut = "bt_a2dp";
           else if (config.audio_output == "bt_a2dp") nextOut = es8388Detected ? "es8388" : "auto";
@@ -1082,22 +1239,34 @@ inline void processDisplayAndTouch() {
             config.audio_output = nextOut;
             saveConfigLocked();
           }
-          playUiChime(900, 30);
-        } else if (t.y >= 100 && t.y < 158) {
+        } else if (t.y >= 80 && t.y < 124) {
           {
             ScopedLock lk(audioMutex);
             config.internal_speaker_enabled = !config.internal_speaker_enabled;
             saveConfigLocked();
           }
-          playUiChime(1100, 40);
-        } else if (t.y >= 168) {
-          if (!M5.Speaker.isEnabled()) M5.Speaker.begin();
-          M5.Speaker.tone(880, 100);
-          delay(110);
-          M5.Speaker.tone(1320, 140);
+          playUiSound(UI_SND_SUCCESS);
+        } else if (t.y >= 128 && t.y < 172) {
+          static const char* kTaps[5] = {"soft_pop", "crystal", "woodblock", "retro_blip", "off"};
+          int cur = 0;
+          for (int i = 0; i < 5; i++) {
+            if (config.ui_tap_sound == kTaps[i]) { cur = i; break; }
+          }
+          {
+            ScopedLock lk(audioMutex);
+            config.ui_tap_sound = kTaps[(cur + 1) % 5];
+            saveConfigLocked();
+          }
+          playUiSound(UI_SND_TAP, true);
+        } else if (t.y >= 178) {
+          if (t.x < 160) {
+            playUiSound(UI_SND_SUCCESS, true);
+          } else {
+            playUiSound(UI_SND_SUCCESS, true);
+          }
         }
       } else if (displaySubMenu == MENU_DISPLAY) {
-        if (t.y >= 34 && t.y < 88) {
+        if (t.y >= 32 && t.y < 76) {
           static const char* kStyles[4] = {"album_art", "cassette", "vu_meter", "large_clock"};
           int cur = 0;
           for (int i = 0; i < 4; i++) {
@@ -1108,7 +1277,7 @@ inline void processDisplayAndTouch() {
             config.display_visual_style = kStyles[(cur + 1) % 4];
             saveConfigLocked();
           }
-        } else if (t.y >= 94 && t.y < 150) {
+        } else if (t.y >= 80 && t.y < 124) {
           int b = config.display_brightness;
           int nb = (b < 40) ? 50 : (b < 65) ? 75 : (b < 90) ? 100 : 25;
           {
@@ -1117,13 +1286,19 @@ inline void processDisplayAndTouch() {
             saveConfigLocked();
           }
           applyDisplayConfig();
-        } else if (t.y >= 156 && t.y < 214) {
+        } else if (t.y >= 128 && t.y < 172) {
           {
             ScopedLock lk(audioMutex);
             config.display_rotation = (config.display_rotation == 180) ? 0 : 180;
             saveConfigLocked();
           }
           applyDisplayConfig();
+        } else if (t.y >= 176) {
+          {
+            ScopedLock lk(audioMutex);
+            config.display_font_size = (config.display_font_size == 1) ? 2 : 1;
+            saveConfigLocked();
+          }
         }
       } else if (displaySubMenu == MENU_LEDS) {
         if (t.y >= 34 && t.y < 88) {
@@ -1206,7 +1381,8 @@ inline void processDisplayAndTouch() {
       renderDisplayFrame();
     } else if (abs(dy) > 45 && abs(dy) > abs(dx)) {
       executePlayerAction(dy < 0 ? config.display_touch_map["swipe_up"] : config.display_touch_map["swipe_down"]);
-    } else if (t.y < 28 && t.x >= 276) {
+    } else if (t.y < 30 && t.x >= 260) {
+      playUiSound(UI_SND_TAP);
       displayMenuMode = !displayMenuMode;
       if (displayMenuMode) {
         displaySubMenu = MENU_HOME;

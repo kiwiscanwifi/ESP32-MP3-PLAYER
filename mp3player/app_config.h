@@ -95,6 +95,8 @@ struct AppConfig {
   String led_mode               = "status"; // "status" | "vu" | "strobe" | "party" | "rainbow" | "sparkle" | "fire" | "breathe" | "siren" | "off"
   String led_color              = "cyan";   // "cyan" | "green" | "purple" | "orange" | "red" | "white"
   bool internal_speaker_enabled = true;
+  String ui_tap_sound           = "soft_pop"; // "soft_pop" | "crystal" | "woodblock" | "retro_blip" | "off"
+  int display_font_size         = 2;          // 1 (Normal) | 2 (Large)
   int led_brightness            = 40;       // 0..100
   // CI1302 Offline Voice Recognition (ASR)
   bool asr_enabled              = true;
@@ -419,6 +421,11 @@ public:
     readEnum("led_mode",              cfg.led_mode,              {"status", "vu", "strobe", "party", "rainbow", "sparkle", "fire", "breathe", "siren", "off"});
     readEnum("led_color",             cfg.led_color,             {"cyan", "green", "purple", "orange", "red", "white"});
     if (doc["internal_speaker_enabled"].is<bool>()) cfg.internal_speaker_enabled = doc["internal_speaker_enabled"].as<bool>();
+    readEnum("ui_tap_sound",          cfg.ui_tap_sound,          {"soft_pop", "crystal", "woodblock", "retro_blip", "off"});
+    if (doc["display_font_size"].is<int>()) {
+      int fs = doc["display_font_size"].as<int>();
+      cfg.display_font_size = (fs == 1) ? 1 : 2;
+    }
 
     if (doc["log_levels"].is<JsonObject>()) {
       JsonObjectConst ll = doc["log_levels"].as<JsonObjectConst>();

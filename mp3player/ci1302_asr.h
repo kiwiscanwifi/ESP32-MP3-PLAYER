@@ -249,6 +249,13 @@ inline void processCi1302Asr() {
   int count = 0;
   while (Serial2.available() > 0 && count < 32) {
     uint8_t b = static_cast<uint8_t>(Serial2.read());
+    size_t len = strlen(asrLastRawHex);
+    if (strcmp(asrLastRawHex, "--") == 0) { asrLastRawHex[0] = '\0'; len = 0; }
+    if (len + 4 < sizeof(asrLastRawHex)) {
+      snprintf(asrLastRawHex + len, sizeof(asrLastRawHex) - len, "%02X ", b);
+    } else {
+      snprintf(asrLastRawHex, sizeof(asrLastRawHex), "%02X ", b);
+    }
     count++;
     switch (asrParseState) {
       case 0:

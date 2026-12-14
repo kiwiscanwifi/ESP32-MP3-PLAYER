@@ -58,6 +58,7 @@ void wifiAndIpEventHandler(void* arg, esp_event_base_t eventBase, int32_t eventI
       if (wifiDisconnectedSinceMs == 0) {
         wifiDisconnectedSinceMs = millis();
       }
+      wifiLastDisconnectedMs = millis();
     }
   } else if (eventBase == IP_EVENT && eventId == IP_EVENT_STA_GOT_IP) {
     ip_event_got_ip_t* ev = reinterpret_cast<ip_event_got_ip_t*>(eventData);
@@ -69,6 +70,7 @@ void wifiAndIpEventHandler(void* arg, esp_event_base_t eventBase, int32_t eventI
     wifiHasIp = true;
     wifiRetryNeeded = false;
     wifiDisconnectedSinceMs = 0;
+    wifiLastConnectedMs = millis();
     wifiLastDisconnectReason = 0;
     strlcpy(wifiLastErrorStr, "None", sizeof(wifiLastErrorStr));
   }
@@ -292,4 +294,26 @@ inline void wifiRetrySaved() {
   wifiLastDisconnectReason = 0;
   strlcpy(wifiLastErrorStr, "Retrying...", sizeof(wifiLastErrorStr));
   setupWiFi();
+}
+
+/** @brief Switch Wi-Fi into MP3-Setup AP mode on demand. */
+inline void wifiStartApMode() {
+  esp_wifi_disconnect();
+  apModeActive = true;
+  if (!apNetif) apNetif = esp_netif_create_default_wifi_ap();
+  wifi_config_t apCfg = {};
+  strlcpy(reinterpret_cast<char*>(apCfg.ap.ssid), NetDefaults::AP_SETUP_SSID, sizeof(apCfg.ap.ssid));
+  apCfg.ap.ssid_len = strlen(NetDefaults::AP_SETUP_SSID);
+  apCfg.ap.channel = 1;
+  apCfg.ap.authmode = WIFI_AUTH_OPEN;
+  apCfg.ap.max_connection = 4;
+  esp_wifi_set_mode(WIFI_MODE_AP);
+  esp_wifi_set_config(WIFI_IF_AP, &apCfg);
+  esp_wifi_start();
+  if (apNetif) esp_netif_dhcps_start(apNetif);
+  if (!apDnsStarted) {
+    apDnsServer.start(53, "*", IPAddress(192, 168, 4, 1));
+    apDnsStarted = true;
+  }
+  strlcpy(wifiLastErrorStr, "AP Mode", sizeof(wifiLastErrorStr));
 }

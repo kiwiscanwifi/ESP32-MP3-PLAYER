@@ -45,6 +45,7 @@ inline void ethW5500EventHandler(arduino_event_id_t event, arduino_event_info_t 
       diagLog("hardware", "INFO", "W5500 Ethernet link up");
       break;
     case ARDUINO_EVENT_ETH_GOT_IP: {
+      ethLastConnectedMs = millis();
       IPAddress ip = ETH.localIP();
       snprintf(ethIpStr, sizeof(ethIpStr), "%u.%u.%u.%u", ip[0], ip[1], ip[2], ip[3]);
       ethConnected = true;
@@ -65,6 +66,7 @@ inline void ethW5500EventHandler(arduino_event_id_t event, arduino_event_info_t 
       break;
     }
     case ARDUINO_EVENT_ETH_DISCONNECTED:
+      ethLastDisconnectedMs = millis();
       ethConnected = false;
       strlcpy(ethIpStr, "0.0.0.0", sizeof(ethIpStr));
       applyDefaultRoutePriority();

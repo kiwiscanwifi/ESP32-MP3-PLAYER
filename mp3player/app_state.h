@@ -126,6 +126,11 @@ static char ethIpStr[20]              = "0.0.0.0";
 static char ntpServerBuf[64]          = NET_DEFAULT_NTP_STR;
 static volatile uint8_t wifiLastDisconnectReason = 0;
 static char wifiLastErrorStr[32]      = "None";
+static uint32_t wifiLastConnectedMs   = 0;
+static uint32_t wifiLastDisconnectedMs = 0;
+static uint32_t ethLastConnectedMs    = 0;
+static uint32_t ethLastDisconnectedMs = 0;
+static char asrLastRawHex[32]         = "--";
 
 // MicroSD Storage & Diagnostic Logger State
 static bool sdMounted                 = false;
