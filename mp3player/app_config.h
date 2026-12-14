@@ -94,6 +94,7 @@ struct AppConfig {
   // Core2 AWS Side SK6812 LEDs
   String led_mode               = "status"; // "status" | "vu" | "strobe" | "party" | "rainbow" | "sparkle" | "fire" | "breathe" | "siren" | "off"
   String led_color              = "cyan";   // "cyan" | "green" | "purple" | "orange" | "red" | "white"
+  bool internal_speaker_enabled = true;
   int led_brightness            = 40;       // 0..100
   // CI1302 Offline Voice Recognition (ASR)
   bool asr_enabled              = true;
@@ -417,6 +418,7 @@ public:
     readEnum("display_touch_profile", cfg.display_touch_profile, {"studio", "spoken", "bedside", "locked"});
     readEnum("led_mode",              cfg.led_mode,              {"status", "vu", "strobe", "party", "rainbow", "sparkle", "fire", "breathe", "siren", "off"});
     readEnum("led_color",             cfg.led_color,             {"cyan", "green", "purple", "orange", "red", "white"});
+    if (doc["internal_speaker_enabled"].is<bool>()) cfg.internal_speaker_enabled = doc["internal_speaker_enabled"].as<bool>();
 
     if (doc["log_levels"].is<JsonObject>()) {
       JsonObjectConst ll = doc["log_levels"].as<JsonObjectConst>();

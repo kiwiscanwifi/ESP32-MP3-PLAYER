@@ -60,6 +60,12 @@ void wifiRetrySaved();
 extern String asrLastPhrase;
 extern String asrLastAction;
 extern unsigned long asrLastMs;
+
+inline void playUiChime(uint16_t freq = 1000, uint16_t ms = 35) {
+  if (!config.internal_speaker_enabled || isPlaying) return;
+  if (!M5.Speaker.isEnabled()) M5.Speaker.begin();
+  M5.Speaker.tone(freq, ms);
+}
 /**
  * @brief Get track full path.
  * @param folder Parameter for getTrackFullPath.
@@ -646,20 +652,23 @@ inline void renderDisplayFrame() {
                  static_cast<unsigned>(ESP.getFreePsram() / 1024U),
                  static_cast<unsigned>(ESP.getFreeHeap() / 1024U));
     } else if (displaySubMenu == MENU_AUDIO) {
-      gfx.fillRoundRect(10, 34, 300, 62, 6, th.card);
+      gfx.fillRoundRect(10, 34, 300, 56, 6, th.card);
       gfx.setTextColor(th.accent, th.card);
-      gfx.setCursor(18, 44);
-      gfx.print("Audio Output (tap to cycle)");
-      gfx.setTextColor(th.textMain, th.card);
-      gfx.setCursor(18, 68);
-      gfx.printf("Current: %s", config.audio_output.c_str());
-
-      gfx.fillRoundRect(10, 108, 300, 62, 6, th.card);
+      gfx.setCursor(18, 42);
+      gfx.printf("Audio Output: %s  (tap)", config.audio_output.c_str());
       gfx.setTextColor(th.textMuted, th.card);
+      gfx.setCursor(18, 62);
+      gfx.printf("ES8388: %s | Vol:%d%%", es8388Detected ? "OK" : "ERR", currentVolume);
+
+      gfx.fillRoundRect(10, 100, 300, 56, 6, th.card);
+      gfx.setTextColor(th.textMain, th.card);
       gfx.setCursor(18, 118);
-      gfx.printf("ES8388 Codec: %s", es8388Detected ? "Detected" : "Not Detected");
-      gfx.setCursor(18, 142);
-      gfx.printf("Volume: %d%%  |  Mute: %s", currentVolume, isMuted ? "ON" : "OFF");
+      gfx.printf("Built-in Speaker: %s  (tap)", config.internal_speaker_enabled ? "ON" : "OFF");
+
+      gfx.fillRoundRect(10, 168, 300, 48, 6, th.accent);
+      gfx.setTextColor(TFT_BLACK, th.accent);
+      gfx.setCursor(108, 188);
+      gfx.print("Test Speaker");
     } else if (displaySubMenu == MENU_DISPLAY) {
       gfx.fillRoundRect(10, 34, 300, 52, 6, th.card);
       gfx.setTextColor(th.textMain, th.card);
@@ -1011,7 +1020,7 @@ inline void processDisplayAndTouch() {
           wifiRetrySaved();
         }
       } else if (displaySubMenu == MENU_AUDIO) {
-        if (t.y >= 34 && t.y < 100) {
+        if (t.y >= 34 && t.y < 92) {
           const char* nextOut = "i2s";
           if (config.audio_output == "i2s") nextOut = "bt_a2dp";
           else if (config.audio_output == "bt_a2dp") nextOut = es8388Detected ? "es8388" : "auto";
@@ -1022,6 +1031,19 @@ inline void processDisplayAndTouch() {
             config.audio_output = nextOut;
             saveConfigLocked();
           }
+          playUiChime(900, 30);
+        } else if (t.y >= 100 && t.y < 158) {
+          {
+            ScopedLock lk(audioMutex);
+            config.internal_speaker_enabled = !config.internal_speaker_enabled;
+            saveConfigLocked();
+          }
+          playUiChime(1100, 40);
+        } else if (t.y >= 168) {
+          if (!M5.Speaker.isEnabled()) M5.Speaker.begin();
+          M5.Speaker.tone(880, 100);
+          delay(110);
+          M5.Speaker.tone(1320, 140);
         }
       } else if (displaySubMenu == MENU_DISPLAY) {
         if (t.y >= 34 && t.y < 88) {
@@ -1118,8 +1140,19 @@ inline void processDisplayAndTouch() {
         displayBrowseMode = false;
       }
     } else if (abs(dx) > 45 && abs(dx) > abs(dy)) {
-      if (displayTouchStartY < 50) executePlayerAction(config.display_touch_map["swipe_top"]);
-      else if (displayTouchStartY > 180) executePlayerAction(config.display_touch_map["swipe_bottom"]);
+      static const char* kStyles[4] = {"album_art", "cassette", "vu_meter", "large_clock"};
+      int cur = 0;
+      for (int i = 0; i < 4; i++) {
+        if (config.display_visual_style == kStyles[i]) { cur = i; break; }
+      }
+      int nextIdx = (dx < 0) ? ((cur + 1) % 4) : ((cur + 3) % 4);
+      {
+        ScopedLock lk(audioMutex);
+        config.display_visual_style = kStyles[nextIdx];
+        saveConfigLocked();
+      }
+      playUiChime(1000, 25);
+      renderDisplayFrame();
     } else if (abs(dy) > 45 && abs(dy) > abs(dx)) {
       executePlayerAction(dy < 0 ? config.display_touch_map["swipe_up"] : config.display_touch_map["swipe_down"]);
     } else if (t.y < 28 && t.x >= 276) {
