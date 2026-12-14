@@ -57,6 +57,9 @@ void saveConfigLocked();
  */
 void updateStatusLed();
 void wifiRetrySaved();
+extern String asrLastPhrase;
+extern String asrLastAction;
+extern unsigned long asrLastMs;
 /**
  * @brief Get track full path.
  * @param folder Parameter for getTrackFullPath.
@@ -696,10 +699,28 @@ inline void renderDisplayFrame() {
         gfx.setCursor(18, 116); gfx.print("4. \"prev track\"   8. \"next folder\"");
         gfx.setTextColor(th.textMuted, th.card);
         gfx.setCursor(18, 142); gfx.print("Say wake word first, then command.");
+      } else if (displayHelpPage == 1) {
+        gfx.printf("ASR Live Test (%s)", asrHardwarePresent ? "Listening" : "ERR: UART");
+        gfx.setTextColor(th.textMain, th.card);
+        gfx.setCursor(18, 64);
+        gfx.print("Say wake word + command to test:");
+        gfx.setTextColor(th.accent, th.card);
+        gfx.setCursor(18, 90);
+        gfx.printf("Heard : %s", asrLastPhrase.length() ? asrLastPhrase.c_str() : "<waiting...>");
+        gfx.setTextColor(th.textMain, th.card);
+        gfx.setCursor(18, 110);
+        gfx.printf("Action: %s", asrLastAction.length() ? asrLastAction.c_str() : "--");
+        gfx.setTextColor(th.textMuted, th.card);
+        gfx.setCursor(18, 134);
+        if (asrLastMs > 0) {
+          gfx.printf("Last heard: %lus ago", static_cast<unsigned long>((millis() - asrLastMs) / 1000UL));
+        } else {
+          gfx.print("No voice command heard yet.");
+        }
       } else {
         gfx.print("Controls & Wi-Fi Setup");
         gfx.setTextColor(th.textMain, th.card);
-        gfx.setCursor(18, 62);  gfx.print("Touch Bar: |<  Dirs  Play  Menu  >|");
+        gfx.setCursor(18, 62);  gfx.print("Touch Bar: |<  Dirs  Play  >|");
         gfx.setCursor(18, 80);  gfx.print("Setup AP : MP3-Setup (192.168.4.1)");
         gfx.setCursor(18, 98);  gfx.printf("Web UI   : http://%s.local", config.mdns_name.c_str());
         gfx.setTextColor(th.textMuted, th.card);
@@ -708,7 +729,7 @@ inline void renderDisplayFrame() {
       gfx.fillRoundRect(10, 190, 300, 36, 6, th.accent);
       gfx.setTextColor(TFT_BLACK, th.accent);
       gfx.setCursor(98, 204);
-      gfx.print(displayHelpPage == 0 ? "Next: Controls >" : "< Back: ASR Words");
+      gfx.print(displayHelpPage == 0 ? "Next: ASR Test >" : (displayHelpPage == 1 ? "Next: Controls >" : "< Back: ASR Words"));
     }
 
     if (displaySpriteOk) displaySprite.pushSprite(0, 0);
@@ -809,14 +830,14 @@ inline void renderDisplayFrame() {
     // Always draw Bottom Navigation Touch Bar
     gfx.fillRect(0, 200, 320, 40, th.topBar);
     gfx.drawFastHLine(0, 200, 320, th.border);
-    static const char* standbyLabels[5] = {"|<", "Dirs", "Play", "Menu", ">|"};
-    for (int i = 0; i < 5; i++) {
-      int bx = 6 + i * 62;
+    static const char* standbyLabels[4] = {"|<", "Dirs", "Play", ">|"};
+    for (int i = 0; i < 4; i++) {
+      int bx = 8 + i * 78;
       uint16_t bg = (i == 2) ? th.accent : th.card;
       uint16_t fg = (i == 2) ? TFT_BLACK : th.textMain;
-      gfx.fillRoundRect(bx, 206, 58, 28, 6, bg);
+      gfx.fillRoundRect(bx, 206, 72, 28, 6, bg);
       gfx.setTextColor(fg, bg);
-      gfx.setCursor(bx + 14, 216);
+      gfx.setCursor(bx + 20, 216);
       gfx.print(standbyLabels[i]);
     }
     if (displaySpriteOk) displaySprite.pushSprite(0, 0);
@@ -926,14 +947,14 @@ inline void renderDisplayFrame() {
   if (navSnap == "bottom") {
     gfx.fillRect(0, 200, 320, 40, th.topBar);
     gfx.drawFastHLine(0, 200, 320, th.border);
-    const char* labels[5] = {"|<", "Dirs", playingSnap ? "Pause" : "Play", "Menu", ">|"};
-    for (int i = 0; i < 5; i++) {
-      int bx = 6 + i * 62;
+    const char* labels[4] = {"|<", "Dirs", playingSnap ? "Pause" : "Play", ">|"};
+    for (int i = 0; i < 4; i++) {
+      int bx = 8 + i * 78;
       uint16_t bg = (i == 2) ? th.accent : th.card;
       uint16_t fg = (i == 2) ? TFT_BLACK : th.textMain;
-      gfx.fillRoundRect(bx, 206, 58, 28, 6, bg);
+      gfx.fillRoundRect(bx, 206, 72, 28, 6, bg);
       gfx.setTextColor(fg, bg);
-      gfx.setCursor(bx + 14, 216);
+      gfx.setCursor(bx + 20, 216);
       gfx.print(labels[i]);
     }
   }
@@ -1066,7 +1087,7 @@ inline void processDisplayAndTouch() {
         }
       } else if (displaySubMenu == MENU_HELP) {
         if (t.y >= 188) {
-          displayHelpPage = (displayHelpPage == 0) ? 1 : 0;
+          displayHelpPage = (displayHelpPage + 1) % 3;
         }
       }
       renderDisplayFrame();
@@ -1103,13 +1124,16 @@ inline void processDisplayAndTouch() {
       executePlayerAction(dy < 0 ? config.display_touch_map["swipe_up"] : config.display_touch_map["swipe_down"]);
     } else if (t.y < 28 && t.x >= 276) {
       displayMenuMode = !displayMenuMode;
+      if (displayMenuMode) {
+        displaySubMenu = MENU_HOME;
+        displayMenuLastTouchMs = millis();
+      }
       renderDisplayFrame();
     } else if (config.display_nav_layout == "bottom" && t.y >= 200) {
-      int btnIdx = constrain((t.x - 6) / 62, 0, 4);
+      int btnIdx = constrain((t.x - 8) / 78, 0, 3);
       if (btnIdx == 0) executePlayerAction("prev");
       else if (btnIdx == 1) { displayBrowseMode = !displayBrowseMode; renderDisplayFrame(); }
       else if (btnIdx == 2) executePlayerAction("toggle");
-      else if (btnIdx == 3) { displayMenuMode = !displayMenuMode; renderDisplayFrame(); }
       else executePlayerAction("next");
     } else if (t.y > 28 && t.y < 200) {
       if (t.x < 106) executePlayerAction(config.display_touch_map["tap_left"]);

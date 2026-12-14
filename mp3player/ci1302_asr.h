@@ -46,7 +46,7 @@ struct AsrWordEntry {
 };
 
 static std::vector<AsrWordEntry> asrWords;
-static String asrLastPhrase = "";
+String asrLastPhrase = "";
 static uint8_t asrParseState = 0;
 static uint8_t asrPendingCmd = 0;
 static int asrLastDebouncedId = -1;
