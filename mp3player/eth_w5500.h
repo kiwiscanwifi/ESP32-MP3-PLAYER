@@ -92,20 +92,42 @@ static bool ethProbed = false;
 /**
  * @brief Probe W5500 VERSIONR register (0x0039 == 0x04) over SPI to detect module presence.
  */
-static bool probeW5500Present() {
-  pinMode(ETH_CS_PIN, OUTPUT);
-  digitalWrite(ETH_CS_PIN, HIGH);
+static bool probeW5500OnPin(int8_t csPin, uint8_t* outVer) {
+  pinMode(csPin, OUTPUT);
+  digitalWrite(csPin, HIGH);
   if (spiMutex) xSemaphoreTake(spiMutex, portMAX_DELAY);
   SPI.beginTransaction(SPISettings(4000000, MSBFIRST, SPI_MODE0));
-  digitalWrite(ETH_CS_PIN, LOW);
+  digitalWrite(csPin, LOW);
   SPI.transfer(0x00); // Address high: 0x00
   SPI.transfer(0x39); // Address low:  0x39 (VERSIONR)
   SPI.transfer(0x00); // Control byte: common reg, read, VDM
   uint8_t ver = SPI.transfer(0x00);
-  digitalWrite(ETH_CS_PIN, HIGH);
+  digitalWrite(csPin, HIGH);
   SPI.endTransaction();
   if (spiMutex) xSemaphoreGive(spiMutex);
+  if (outVer) *outVer = ver;
   return (ver == 0x04);
+}
+
+static bool probeW5500Present() {
+  uint8_t ver = 0;
+  if (probeW5500OnPin(ETH_CS_PIN, &ver)) {
+    Serial.printf("[ETH] W5500 detected on CS=%d (VERSIONR=0x%02X)\n", ETH_CS_PIN, ver);
+    return true;
+  }
+  Serial.printf("[ETH] W5500 probe on CS=%d got VERSIONR=0x%02X (expected 0x04); scanning alt CS pins:", ETH_CS_PIN, ver);
+  static const int8_t altPins[] = { 26, 33 };
+  for (int8_t p : altPins) {
+    if (p == ETH_CS_PIN) continue;
+    uint8_t av = 0;
+    if (probeW5500OnPin(p, &av)) {
+      Serial.printf(" CS=%d(OK:0x%02X)", p, av);
+    } else if (av != 0x00 && av != 0xFF) {
+      Serial.printf(" CS=%d(0x%02X)", p, av);
+    }
+  }
+  Serial.println();
+  return false;
 }
 
 /**

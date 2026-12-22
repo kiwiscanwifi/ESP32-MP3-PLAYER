@@ -188,11 +188,12 @@ void setupWiFi() {
     staCfg.sta.threshold.authmode = (config.wifi_password.length() > 0) ? WIFI_AUTH_WPA_PSK : WIFI_AUTH_OPEN;
     staCfg.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
     staCfg.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
-    staCfg.sta.pmf_cfg.capable = true;
+    staCfg.sta.pmf_cfg.capable = false;
     staCfg.sta.pmf_cfg.required = false;
 
     esp_wifi_set_config(WIFI_IF_STA, &staCfg);
     esp_wifi_start();
+    esp_wifi_set_bandwidth(WIFI_IF_STA, WIFI_BW_HT20);
     esp_wifi_set_protocol(WIFI_IF_STA, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G | WIFI_PROTOCOL_11N);
     esp_wifi_set_ps(WIFI_PS_NONE);
     wifiRetryNeeded = false;
@@ -202,7 +203,7 @@ void setupWiFi() {
     uint32_t lastRetryMs = startAttempt;
     bool blinkState = false;
     while (!(wifiStaConnected && wifiHasIp) && millis() - startAttempt < 15000) {
-      if (wifiRetryNeeded && (millis() - lastRetryMs >= 500)) {
+      if (wifiRetryNeeded && (millis() - lastRetryMs >= 2500)) {
         wifiRetryNeeded = false;
         lastRetryMs = millis();
         esp_wifi_connect();

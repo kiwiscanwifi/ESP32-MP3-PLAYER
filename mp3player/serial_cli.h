@@ -89,6 +89,23 @@ void processSerialConfig() {
 #else
           Serial.println("[SERIAL] Classic BT not supported on this board");
 #endif
+        } else if (serialCmdBuf == "hwdiag" || serialCmdBuf == "HWDIAG") {
+          Serial.printf("[HWDIAG] ETH=%d ES8388=%d(MCU=%d,HP=%d) ASR=%d WiFi=%d(%s) BT=%d\n",
+                        ethHardwarePresent ? 1 : 0,
+                        es8388Detected ? 1 : 0,
+                        es8388McuDetected ? 1 : 0,
+                        es8388HpInserted ? 1 : 0,
+                        asrHardwarePresent ? 1 : 0,
+                        wifiHasIp ? 1 : 0,
+                        wifiIpStr,
+                        isBtConnected ? 1 : 0);
+#if HAS_ES8388_CODEC
+          Serial.print("[HWDIAG] In_I2C:");
+          for (uint8_t addr = 0x08; addr < 0x78; addr++) {
+            if (M5.In_I2C.scanID(addr, 100000)) Serial.printf(" 0x%02X", addr);
+          }
+          Serial.println();
+#endif
         } else if (serialCmdBuf == "FORMAT") {
           stopAudioAndWaitUnlocked(false);
           xSemaphoreTake(audioMutex, portMAX_DELAY);

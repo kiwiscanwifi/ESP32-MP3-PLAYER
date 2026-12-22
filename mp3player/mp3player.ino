@@ -133,6 +133,7 @@ void setup() {
   initCi1302Asr();
   Serial.printf("[BOOT] Free heap after BT: %d, max: %d\n", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
 
+  es8388ProbeAndInit();
   initEthernetW5500();
   displayShowBootSplash("Connecting network...");
   Serial.printf("[BOOT] Free heap before WiFi: %d, max: %d\n", ESP.getFreeHeap(), ESP.getMaxAllocHeap());

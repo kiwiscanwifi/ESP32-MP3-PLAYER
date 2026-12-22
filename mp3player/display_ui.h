@@ -65,16 +65,16 @@ extern unsigned long asrLastMs;
 
 enum UiSoundType { UI_SND_TAP = 0, UI_SND_SUCCESS, UI_SND_WARNING, UI_SND_ERROR };
 
-inline void playPcmTone(uint16_t freqStart, uint16_t freqEnd, uint16_t ms, uint16_t amp = 7000) {
-  static int16_t pcmBuf[1200];
+inline void playPcmTone(uint16_t freqStart, uint16_t freqEnd, uint16_t ms, uint16_t amp = 15000) {
+  static int16_t pcmBuf[2048];
   const uint32_t sampleRate = 16000;
-  uint32_t samples = min<uint32_t>(1200, (sampleRate * ms) / 1000UL);
+  uint32_t samples = min<uint32_t>(2048, (sampleRate * ms) / 1000UL);
   if (samples == 0) return;
   float phase = 0.0f;
   for (uint32_t i = 0; i < samples; i++) {
     float t = static_cast<float>(i) / static_cast<float>(samples);
     float f = freqStart + (static_cast<float>(freqEnd) - static_cast<float>(freqStart)) * t;
-    float env = (1.0f - t) * (i < 32 ? (static_cast<float>(i) / 32.0f) : 1.0f);
+    float env = (1.0f - t * 0.85f) * (i < 48 ? (static_cast<float>(i) / 48.0f) : 1.0f);
     phase += 2.0f * 3.14159265f * f / static_cast<float>(sampleRate);
     pcmBuf[i] = static_cast<int16_t>(sinf(phase) * static_cast<float>(amp) * env);
   }
@@ -85,19 +85,65 @@ inline void playPcmTone(uint16_t freqStart, uint16_t freqEnd, uint16_t ms, uint1
 inline void playUiSound(UiSoundType type, bool force = false) {
   if (!force && (!config.internal_speaker_enabled || isPlaying)) return;
   if (type == UI_SND_SUCCESS) {
-    playPcmTone(880, 880, 55, 8000);
-    playPcmTone(1320, 1320, 75, 8500);
+    playPcmTone(880, 880, 80, 17000);
+    playPcmTone(1320, 1320, 110, 18000);
   } else if (type == UI_SND_WARNING) {
-    playPcmTone(660, 587, 70, 7500);
+    playPcmTone(660, 587, 90, 16000);
   } else if (type == UI_SND_ERROR) {
-    playPcmTone(440, 330, 75, 8500);
-    playPcmTone(330, 260, 75, 8500);
+    playPcmTone(440, 330, 95, 17000);
+    playPcmTone(330, 260, 95, 17000);
   } else {
     if (config.ui_tap_sound == "off") return;
-    if (config.ui_tap_sound == "crystal")         playPcmTone(1760, 1760, 40, 6500);
-    else if (config.ui_tap_sound == "woodblock")  playPcmTone(820, 760, 22, 7500);
-    else if (config.ui_tap_sound == "retro_blip") playPcmTone(660, 990, 28, 6500);
-    else                                          playPcmTone(420, 620, 18, 6500);
+    if (config.ui_tap_sound == "crystal")         playPcmTone(1760, 1760, 55, 14000);
+    else if (config.ui_tap_sound == "woodblock")  playPcmTone(820, 740, 40, 16000);
+    else if (config.ui_tap_sound == "retro_blip") playPcmTone(660, 990, 48, 15000);
+    else                                          playPcmTone(420, 620, 38, 15000);
+  }
+}
+
+/** @brief Play a 44.1 kHz stereo test chime through the active BT A2DP or I2S/ES8388 output. */
+inline void playSelectedOutputTestTone() {
+  bool useI2s = (config.audio_output == "i2s" || config.audio_output == "es8388") ||
+                (config.audio_output == "auto" && !isBtConnected && i2sOutputReady);
+  bool useBt = !useI2s && isBtConnected;
+  if (!useBt && !(useI2s && i2sOutputReady)) {
+    playUiSound(UI_SND_WARNING, true);
+    return;
+  }
+  const uint32_t sr = 44100;
+  const uint32_t noteSamples = sr / 8; // 125 ms per note
+  int16_t chunk[256]; // 128 stereo frames
+  for (int note = 0; note < 2; note++) {
+    float freq = (note == 0) ? 880.0f : 1320.0f;
+    float phase = 0.0f;
+    for (uint32_t done = 0; done < noteSamples; done += 128) {
+      for (int i = 0; i < 128; i++) {
+        uint32_t idx = done + i;
+        float t = static_cast<float>(idx) / static_cast<float>(noteSamples);
+        float env = (1.0f - t) * (idx < 256 ? (static_cast<float>(idx) / 256.0f) : 1.0f);
+        phase += 2.0f * 3.14159265f * freq / static_cast<float>(sr);
+        int16_t s = static_cast<int16_t>(sinf(phase) * 14000.0f * env);
+        chunk[i * 2] = s;
+        chunk[i * 2 + 1] = s;
+      }
+      if (useBt) {
+        size_t bytes = sizeof(chunk);
+        uint32_t waitStart = millis();
+        while ((PCM_RING_SIZE - (pcmRingHead - pcmRingTail)) <= bytes && millis() - waitStart < 100) delay(1);
+        if ((PCM_RING_SIZE - (pcmRingHead - pcmRingTail)) > bytes) {
+          uint32_t head = pcmRingHead;
+          uint32_t idx = head % PCM_RING_SIZE;
+          uint32_t first = min<uint32_t>(bytes, PCM_RING_SIZE - idx);
+          memcpy(pcmRingBuf + idx, chunk, first);
+          if (bytes > first) memcpy(pcmRingBuf, reinterpret_cast<uint8_t*>(chunk) + first, bytes - first);
+          pcmRingHead = head + bytes;
+          pcmPrimed = true;
+        }
+      } else {
+        size_t written = 0;
+        i2s_channel_write(i2sTxChan, chunk, sizeof(chunk), &written, pdMS_TO_TICKS(50));
+      }
+    }
   }
 }
 
@@ -128,7 +174,7 @@ static bool displayRtcSyncedToNtp = false;
 static uint16_t displayCassetteAngle = 0;
 static int displayTouchStartX = -1, displayTouchStartY = -1;
 static bool displayTouchActive = false;
-enum DisplaySubMenu { MENU_HOME = 0, MENU_NETWORK, MENU_NET_WIFI, MENU_NET_ETH, MENU_HARDWARE, MENU_TOOLS, MENU_AUDIO, MENU_DISPLAY, MENU_LEDS, MENU_HELP };
+enum DisplaySubMenu { MENU_HOME = 0, MENU_NETWORK, MENU_NET_WIFI, MENU_NET_ETH, MENU_HARDWARE, MENU_TOOLS, MENU_AUDIO, MENU_BT_STATUS, MENU_DISPLAY, MENU_LEDS, MENU_HELP };
 static DisplaySubMenu displaySubMenu = MENU_HOME;
 static uint8_t displayHelpPage = 0;
 static uint32_t displayMenuLastTouchMs = 0;
@@ -468,11 +514,18 @@ inline void displayFormatPowerStatus(char* buf, size_t len) {
                      : (batPct >= 50) ? "Good"
                      : (batPct >= 20) ? "Fair" : "Low";
   if (mains) {
-    if (batPct >= 0) {
-      snprintf(buf, len, "Mains %.1fV | Bat %d%% %.2fV %s (%s)",
-               vbus / 1000.0f, batPct, batMv / 1000.0f, chg ? "Chg" : "Full", health);
+    if (vbus >= 4200) {
+      if (batPct >= 0) {
+        snprintf(buf, len, "Mains %.1fV | Bat %d%% %.2fV %s (%s)",
+                 vbus / 1000.0f, batPct, batMv / 1000.0f, chg ? "Chg" : "Full", health);
+      } else {
+        snprintf(buf, len, "Mains %.1fV | No Battery", vbus / 1000.0f);
+      }
+    } else if (batPct >= 0) {
+      snprintf(buf, len, "USB/Mains | Bat %d%% %.2fV %s (%s)",
+               batPct, batMv / 1000.0f, chg ? "Chg" : "Full", health);
     } else {
-      snprintf(buf, len, "Mains %.1fV | No Battery", vbus / 1000.0f);
+      snprintf(buf, len, "USB/Mains | No Battery");
     }
   } else {
     snprintf(buf, len, "Battery %d%% %.2fV (%s)", batPct, batMv / 1000.0f, health);
@@ -774,31 +827,61 @@ inline void renderDisplayFrame() {
       gfx.setCursor(198, 164);
       gfx.print("Shutdown");
     } else if (displaySubMenu == MENU_AUDIO) {
-      gfx.fillRoundRect(10, 32, 300, 42, 6, th.card);
+      gfx.fillRoundRect(10, 32, 300, 34, 6, th.card);
       gfx.setTextColor(th.accent, th.card);
-      gfx.setCursor(18, 46);
+      gfx.setCursor(18, 42);
       gfx.printf("Output: %s  (Vol:%d%%)", config.audio_output.c_str(), currentVolume);
 
-      gfx.fillRoundRect(10, 80, 300, 42, 6, th.card);
+      gfx.fillRoundRect(10, 72, 300, 34, 6, th.card);
       gfx.setTextColor(th.textMain, th.card);
-      gfx.setCursor(18, 94);
+      gfx.setCursor(18, 82);
       gfx.printf("Built-in Speaker: %s  (tap)", config.internal_speaker_enabled ? "ON" : "OFF");
 
-      gfx.fillRoundRect(10, 128, 300, 42, 6, th.card);
+      gfx.fillRoundRect(10, 112, 300, 34, 6, th.card);
       gfx.setTextColor(th.textMain, th.card);
-      gfx.setCursor(18, 142);
+      gfx.setCursor(18, 122);
       gfx.printf("Tap Sound: %s  (tap)", config.ui_tap_sound.c_str());
 
-      gfx.fillRoundRect(10, 178, 145, 44, 6, th.card);
-      gfx.drawRoundRect(10, 178, 145, 44, 6, th.accent);
+      gfx.fillRoundRect(10, 152, 300, 30, 6, th.card);
+      gfx.drawRoundRect(10, 152, 300, 30, 6, th.border);
+      gfx.setTextColor(th.accent, th.card);
+      gfx.setCursor(18, 160);
+      gfx.printf("BT Info: %s >", isBtConnected ? (btTargetSpeaker.length() ? btTargetSpeaker.c_str() : config.bt_speaker.c_str()) : "Not Connected");
+
+      gfx.fillRoundRect(10, 188, 145, 42, 6, th.card);
+      gfx.drawRoundRect(10, 188, 145, 42, 6, th.accent);
       gfx.setTextColor(th.textMain, th.card);
-      gfx.setCursor(26, 194);
+      gfx.setCursor(26, 202);
       gfx.print("Test Selected");
 
-      gfx.fillRoundRect(165, 178, 145, 44, 6, th.accent);
+      gfx.fillRoundRect(165, 188, 145, 42, 6, th.accent);
       gfx.setTextColor(TFT_BLACK, th.accent);
-      gfx.setCursor(184, 194);
+      gfx.setCursor(184, 202);
       gfx.print("Test Built-in");
+    } else if (displaySubMenu == MENU_BT_STATUS) {
+      String target = btTargetSpeaker.length() ? btTargetSpeaker : config.bt_speaker;
+      String mac = "--";
+      auto it = config.bt_bdas.find(target);
+      if (it != config.bt_bdas.end()) mac = it->second;
+      const char* phaseStr = (btConnPhase == BT_PHASE_IDLE) ? "Idle"
+                           : (btConnPhase == BT_PHASE_WAIT_DISCONN) ? "Disconnecting"
+                           : (btConnPhase == BT_PHASE_DIRECT_PAGE) ? "Paging"
+                           : (btConnPhase == BT_PHASE_INQUIRY) ? "Scanning"
+                           : "Connecting";
+      gfx.fillRoundRect(10, 34, 300, 186, 6, th.card);
+      gfx.setTextColor(isBtConnected ? TFT_GREEN : TFT_ORANGE, th.card);
+      gfx.setCursor(18, 44);
+      gfx.printf("Bluetooth: %s (%s)", isBtConnected ? "Connected" : "Disconnected", phaseStr);
+      gfx.setTextColor(th.textMain, th.card);
+      gfx.setCursor(18, 72);
+      gfx.printf("Device: %s", target.length() ? target.c_str() : "<none>");
+      gfx.setCursor(18, 98);
+      gfx.printf("MAC   : %s", mac.c_str());
+      gfx.setTextColor(th.textMuted, th.card);
+      gfx.setCursor(18, 124);
+      gfx.printf("A2DP: %s  |  BLE: %s", btA2dpActive ? "ON" : "OFF", bleActive ? "ON" : "OFF");
+      gfx.setCursor(18, 150);
+      gfx.printf("Coex: %s", config.bt_coex_mode.c_str());
     } else if (displaySubMenu == MENU_DISPLAY) {
       gfx.fillRoundRect(10, 32, 300, 42, 6, th.card);
       gfx.setTextColor(th.textMain, th.card);
@@ -835,18 +918,18 @@ inline void renderDisplayFrame() {
       gfx.setCursor(18, 42);
       if (displayHelpPage == 0) {
         gfx.printf("ASR Voice Commands (%s)", asrHardwarePresent ? "OK" : "ERR: UART");
+        gfx.setTextColor(TFT_GREEN, th.card);
+        gfx.setCursor(18, 60);  gfx.print("Wake: \"Hi M Five\" or \"Hi ASR\"");
         gfx.setTextColor(th.textMain, th.card);
-        gfx.setCursor(18, 62);  gfx.print("1. \"play pause\"   5. \"volume up\"");
-        gfx.setCursor(18, 80);  gfx.print("2. \"stop\"         6. \"volume down\"");
-        gfx.setCursor(18, 98);  gfx.print("3. \"next track\"   7. \"mute\"");
-        gfx.setCursor(18, 116); gfx.print("4. \"prev track\"   8. \"next folder\"");
-        gfx.setTextColor(th.textMuted, th.card);
-        gfx.setCursor(18, 142); gfx.print("Say wake word first, then command.");
+        gfx.setCursor(18, 82);  gfx.print("1. \"play pause\"   5. \"volume up\"");
+        gfx.setCursor(18, 100); gfx.print("2. \"stop\"         6. \"volume down\"");
+        gfx.setCursor(18, 118); gfx.print("3. \"next track\"   7. \"mute\"");
+        gfx.setCursor(18, 136); gfx.print("4. \"prev track\"   8. \"next folder\"");
       } else if (displayHelpPage == 1) {
         gfx.printf("ASR Live Test (%s)", asrHardwarePresent ? "Listening" : "ERR: UART");
-        gfx.setTextColor(th.textMain, th.card);
+        gfx.setTextColor(TFT_GREEN, th.card);
         gfx.setCursor(18, 64);
-        gfx.print("Say wake word + command to test:");
+        gfx.print("Wake: \"Hi M Five\" or \"Hi ASR\"");
         gfx.setTextColor(th.accent, th.card);
         gfx.setCursor(18, 90);
         gfx.printf("Heard : %s", asrLastPhrase.length() ? asrLastPhrase.c_str() : "<waiting...>");
@@ -1144,6 +1227,7 @@ inline void processDisplayAndTouch() {
   auto t = M5.Touch.getDetail();
   if (t.wasPressed()) {
     core2WakeScreen();
+    playUiSound(UI_SND_TAP);
     displayTouchStartX = t.x;
     displayTouchStartY = t.y;
     displayTouchActive = true;
@@ -1154,12 +1238,13 @@ inline void processDisplayAndTouch() {
 
     if (displayMenuMode) {
       displayMenuLastTouchMs = millis();
-      playUiSound(UI_SND_TAP);
       if (t.y < 30) {
         if (displaySubMenu == MENU_NET_WIFI || displaySubMenu == MENU_NET_ETH) {
           displaySubMenu = MENU_NETWORK;
         } else if (displaySubMenu == MENU_TOOLS) {
           displaySubMenu = MENU_HARDWARE;
+        } else if (displaySubMenu == MENU_BT_STATUS) {
+          displaySubMenu = MENU_AUDIO;
         } else if (displaySubMenu != MENU_HOME) {
           displaySubMenu = MENU_HOME;
         } else {
@@ -1228,7 +1313,7 @@ inline void processDisplayAndTouch() {
           }
         }
       } else if (displaySubMenu == MENU_AUDIO) {
-        if (t.y >= 32 && t.y < 76) {
+        if (t.y >= 32 && t.y < 68) {
           const char* nextOut = "i2s";
           if (config.audio_output == "i2s") nextOut = "bt_a2dp";
           else if (config.audio_output == "bt_a2dp") nextOut = es8388Detected ? "es8388" : "auto";
@@ -1239,14 +1324,14 @@ inline void processDisplayAndTouch() {
             config.audio_output = nextOut;
             saveConfigLocked();
           }
-        } else if (t.y >= 80 && t.y < 124) {
+        } else if (t.y >= 72 && t.y < 108) {
           {
             ScopedLock lk(audioMutex);
             config.internal_speaker_enabled = !config.internal_speaker_enabled;
             saveConfigLocked();
           }
           playUiSound(UI_SND_SUCCESS);
-        } else if (t.y >= 128 && t.y < 172) {
+        } else if (t.y >= 112 && t.y < 148) {
           static const char* kTaps[5] = {"soft_pop", "crystal", "woodblock", "retro_blip", "off"};
           int cur = 0;
           for (int i = 0; i < 5; i++) {
@@ -1258,9 +1343,11 @@ inline void processDisplayAndTouch() {
             saveConfigLocked();
           }
           playUiSound(UI_SND_TAP, true);
-        } else if (t.y >= 178) {
+        } else if (t.y >= 152 && t.y < 184) {
+          displaySubMenu = MENU_BT_STATUS;
+        } else if (t.y >= 188) {
           if (t.x < 160) {
-            playUiSound(UI_SND_SUCCESS, true);
+            playSelectedOutputTestTone();
           } else {
             playUiSound(UI_SND_SUCCESS, true);
           }
@@ -1381,6 +1468,11 @@ inline void processDisplayAndTouch() {
       renderDisplayFrame();
     } else if (abs(dy) > 45 && abs(dy) > abs(dx)) {
       executePlayerAction(dy < 0 ? config.display_touch_map["swipe_up"] : config.display_touch_map["swipe_down"]);
+    } else if (t.y < 30 && t.x >= 195 && t.x < 258) {
+      displayMenuMode = true;
+      displaySubMenu = MENU_BT_STATUS;
+      displayMenuLastTouchMs = millis();
+      renderDisplayFrame();
     } else if (t.y < 30 && t.x >= 260) {
       playUiSound(UI_SND_TAP);
       displayMenuMode = !displayMenuMode;

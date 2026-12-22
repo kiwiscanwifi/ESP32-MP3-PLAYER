@@ -73,7 +73,16 @@ inline bool es8388ProbeAndInit() {
 
   if (!M5.In_I2C.scanID(ES8388_I2C_ADDR, 100000)) {
     es8388Detected = false;
-    Serial.println("[ES8388] Not detected on I2C 0x10; using onboard I2S speaker");
+    Serial.print("[ES8388] Not detected on I2C 0x10. In_I2C devices:");
+    int found = 0;
+    for (uint8_t addr = 0x08; addr < 0x78; addr++) {
+      if (M5.In_I2C.scanID(addr, 100000)) {
+        Serial.printf(" 0x%02X", addr);
+        found++;
+      }
+    }
+    if (found == 0) Serial.print(" (none)");
+    Serial.println();
     return false;
   }
 
