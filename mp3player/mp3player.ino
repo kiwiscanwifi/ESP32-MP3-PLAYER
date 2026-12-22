@@ -128,6 +128,7 @@ void setup() {
   diagLog("startup", "INFO", HW_BOARD_NAME " hardware, LittleFS & config loaded");
 
   // Initialize BT controller (A2DP / BLE / Dual / Off) before Wi-Fi allocates buffers
+  initCoreBuffers();
   initBluetoothStack();
   statusLedsSetSolid(LED_BLACK);
   bleGamepadInit();

@@ -248,7 +248,7 @@ void handleStatus() {
     includeAll = !config.http_sparse_status;
     xSemaphoreGive(audioMutex);
   }
-  size_t len = buildStatusJsonBuf(includeAll, statusJsonBuf, sizeof(statusJsonBuf));
+  size_t len = buildStatusJsonBuf(includeAll, statusJsonBuf, STATUS_JSON_BUF_SIZE);
   httpTxBytes = httpTxBytes + static_cast<uint32_t>(len);
   server.client().setNoDelay(true);
   server.setContentLength(len);
@@ -267,7 +267,7 @@ void sendCmdReply() {
 
   server.client().setNoDelay(true);
   if (inlineStatus) {
-    size_t len = buildStatusJsonBuf(!sparse, statusJsonBuf, sizeof(statusJsonBuf));
+    size_t len = buildStatusJsonBuf(!sparse, statusJsonBuf, STATUS_JSON_BUF_SIZE);
     httpTxBytes = httpTxBytes + static_cast<uint32_t>(len);
     server.setContentLength(len);
     server.send(200, "application/json; charset=utf-8", "");

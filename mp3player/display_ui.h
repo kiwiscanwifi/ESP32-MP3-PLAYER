@@ -66,7 +66,11 @@ extern unsigned long asrLastMs;
 enum UiSoundType { UI_SND_TAP = 0, UI_SND_SUCCESS, UI_SND_WARNING, UI_SND_ERROR };
 
 inline void playPcmTone(uint16_t freqStart, uint16_t freqEnd, uint16_t ms, uint16_t amp = 15000) {
-  static int16_t pcmBuf[2048];
+  static int16_t* pcmBuf = nullptr;
+  if (!pcmBuf) {
+    pcmBuf = static_cast<int16_t*>(allocPsramOrHeap(2048 * sizeof(int16_t)));
+    if (!pcmBuf) return;
+  }
   const uint32_t sampleRate = 16000;
   uint32_t samples = min<uint32_t>(2048, (sampleRate * ms) / 1000UL);
   if (samples == 0) return;

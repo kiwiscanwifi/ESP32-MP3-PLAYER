@@ -23,14 +23,15 @@ PlayerWebServer server(80);
 
 // Decoder PCM frame buffer (DRAM) & static RTC_SLOW_MEM read-ahead buffer (3.5 KB MP3 read-ahead = ~150 ms)
 static constexpr size_t MP3_PCM_BUF_SAMPS = MAX_NGRAN * MAX_NCHAN * MAX_NSAMP; // 2,304 shorts (4,608 B)
+static constexpr size_t STATUS_JSON_BUF_SIZE = 3072;
 HMP3Decoder mp3Dec = nullptr;
-static short mp3PcmBuf[MP3_PCM_BUF_SAMPS];
+static short* mp3PcmBuf = nullptr;
 static RTC_SLOW_ATTR uint8_t mp3InBuf[MP3_IN_BUF_SIZE];
 union SharedHttpSlowBuf {
   uint8_t rootChunk[1436];
 };
 static RTC_SLOW_ATTR SharedHttpSlowBuf httpSlowBuf;
-static char statusJsonBuf[3072];
+static char* statusJsonBuf = nullptr;
 int currentAudioFd = -1;
 size_t currentAudioSize = 0;
 size_t currentAudioPos = 0;
@@ -43,8 +44,24 @@ size_t pausedFileOffset = 0;
 
 // Lock-free Single-Producer Single-Consumer (SPSC) 12 KB PCM Ring Buffer (69.7 ms @ 44.1 kHz stereo 16-bit)
 // Producer: Core 0 audioTask | Consumer: Bluedroid A2DP media task (non-blocking)
-static uint8_t pcmRingBuf[PCM_RING_SIZE];
+static uint8_t* pcmRingBuf = nullptr;
 static volatile uint32_t pcmRingHead = 0;
+
+/** @brief Allocate a buffer in PSRAM when available, falling back to internal heap. */
+inline void* allocPsramOrHeap(size_t sz) {
+#if HAS_PSRAM_SUPPORT
+  void* p = heap_caps_malloc(sz, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (p) return p;
+#endif
+  return malloc(sz);
+}
+
+/** @brief Allocate core audio/status buffers in PSRAM before BT/Wi-Fi init to preserve internal DRAM. */
+inline void initCoreBuffers() {
+  if (!mp3PcmBuf)     mp3PcmBuf     = static_cast<short*>(allocPsramOrHeap(MP3_PCM_BUF_SAMPS * sizeof(short)));
+  if (!statusJsonBuf) statusJsonBuf = static_cast<char*>(allocPsramOrHeap(STATUS_JSON_BUF_SIZE));
+  if (!pcmRingBuf)    pcmRingBuf    = static_cast<uint8_t*>(allocPsramOrHeap(PCM_RING_SIZE));
+}
 static volatile uint32_t pcmRingTail = 0;
 static volatile bool pcmPrimed = false;
 static volatile uint32_t pcmBytesWritten = 0;
