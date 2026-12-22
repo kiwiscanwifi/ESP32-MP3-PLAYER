@@ -124,17 +124,22 @@ void setup() {
 
   applyDisplayConfig();
   statusLedsInit();
+  statusLedsSetSolid(LED_BLUE);
   diagLog("startup", "INFO", HW_BOARD_NAME " hardware, LittleFS & config loaded");
 
   // Initialize BT controller (A2DP / BLE / Dual / Off) before Wi-Fi allocates buffers
   initBluetoothStack();
+  statusLedsSetSolid(LED_BLACK);
   bleGamepadInit();
   applyAudioOutputConfig();
   initCi1302Asr();
+  statusLedsSetSolid(LED_BLUE);
   Serial.printf("[BOOT] Free heap after BT: %d, max: %d\n", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
 
   es8388ProbeAndInit();
+  statusLedsSetSolid(LED_BLACK);
   initEthernetW5500();
+  statusLedsSetSolid(LED_BLUE);
   displayShowBootSplash("Connecting network...");
   Serial.printf("[BOOT] Free heap before WiFi: %d, max: %d\n", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
   setupWiFi();

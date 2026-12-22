@@ -14,6 +14,7 @@
 #pragma once
 #include <Arduino.h>
 #include "esp_wifi.h"
+#include "esp_coexist.h"
 #include "mdns.h"
 
 /** @brief Handle ESP-IDF Wi-Fi and IP netif lifecycle events. */
@@ -175,9 +176,10 @@ void setupWiFi() {
   esp_wifi_set_mode(WIFI_MODE_STA);
 
   bool hasCredentials = (config.wifi_ssid.length() > 0 && config.wifi_ssid != "Your_WiFi_SSID");
-  Serial.printf("[WIFI] Loaded SSID='%s' (hasPass=%d, dhcp=%d, mdns=%d)\n",
+  Serial.printf("[WIFI] Loaded SSID='%s' (hasPass=%d, passLen=%u, dhcp=%d, mdns=%d)\n",
                 config.wifi_ssid.c_str(),
                 config.wifi_password.length() > 0 ? 1 : 0,
+                static_cast<unsigned>(config.wifi_password.length()),
                 config.dhcp_enabled ? 1 : 0,
                 config.mdns_enabled ? 1 : 0);
 
@@ -185,7 +187,7 @@ void setupWiFi() {
     wifi_config_t staCfg = {};
     strlcpy(reinterpret_cast<char*>(staCfg.sta.ssid), config.wifi_ssid.c_str(), sizeof(staCfg.sta.ssid));
     strlcpy(reinterpret_cast<char*>(staCfg.sta.password), config.wifi_password.c_str(), sizeof(staCfg.sta.password));
-    staCfg.sta.threshold.authmode = (config.wifi_password.length() > 0) ? WIFI_AUTH_WPA_PSK : WIFI_AUTH_OPEN;
+    staCfg.sta.threshold.authmode = (config.wifi_password.length() > 0) ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
     staCfg.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
     staCfg.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
     staCfg.sta.pmf_cfg.capable = false;
@@ -196,6 +198,7 @@ void setupWiFi() {
     esp_wifi_set_bandwidth(WIFI_IF_STA, WIFI_BW_HT20);
     esp_wifi_set_protocol(WIFI_IF_STA, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G | WIFI_PROTOCOL_11N);
     esp_wifi_set_ps(WIFI_PS_NONE);
+    esp_coex_preference_set(ESP_COEX_PREFER_WIFI);
     wifiRetryNeeded = false;
     esp_wifi_connect();
 
@@ -215,6 +218,7 @@ void setupWiFi() {
   }
 
   if (wifiStaConnected && wifiHasIp) {
+    esp_coex_preference_set(ESP_COEX_PREFER_BALANCE);
     apModeActive = false;
     wifiDisconnectedSinceMs = 0;
     startMdnsIfEnabled();

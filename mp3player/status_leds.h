@@ -12,6 +12,7 @@
  */
 #pragma once
 #include <Arduino.h>
+#include <NetworkClient.h>
 #if HAS_SIDE_LEDS && (LED_COUNT > 0)
 #include <soc/gpio_struct.h>
 #include <xtensa/core-macros.h>
@@ -134,13 +135,33 @@ inline RgbColor ledHueWheel(uint8_t pos) {
  * @brief Status leds process vu and kid-friendly animated effects.
  */
 inline void statusLedsProcessVu() {
-  if (!statusLedsInited || ledOverrideActive || config.led_mode == "off" || config.led_mode == "status") return;
+  if (!statusLedsInited || ledOverrideActive || config.led_mode == "off") return;
 
   unsigned long now = millis();
-  if (now - statusLedLastVuMs < 50UL) return; // ~20 Hz refresh
-  statusLedLastVuMs = now;
+  if (config.led_mode == "status") {
+    static bool internetOnline = true;
+    static uint32_t lastInetCheckMs = 0;
+    bool hasNet = (wifiHasIp || ethConnected);
+    if (hasNet && (lastInetCheckMs == 0 || (now - lastInetCheckMs >= 30000UL))) {
+      lastInetCheckMs = now;
+      NetworkClient probe;
+      probe.setTimeout(1);
+      internetOnline = probe.connect(IPAddress(1, 1, 1, 1), 53, 800);
+      probe.stop();
+    }
+    if (now - statusLedLastVuMs < 350UL) return;
+    statusLedLastVuMs = now;
+    RgbColor c = !hasNet ? LED_ORANGE
+               : (!internetOnline ? ((((now / 350UL) % 2UL) == 0) ? LED_RED : LED_BLACK) : ledPresetColor());
+    for (int i = 0; i < LED_COUNT; i++) statusLedFrame[i] = c;
+  } else {
+    if (now - statusLedLastVuMs < 50UL) return; // ~20 Hz refresh
+    statusLedLastVuMs = now;
+  }
 
-  if (config.led_mode == "vu") {
+  if (config.led_mode == "status") {
+    // Frame already populated above
+  } else if (config.led_mode == "vu") {
     if (!isPlaying || isMuted) return;
 #if LED_COUNT >= 10
     int rightLvl = constrain(static_cast<int>((static_cast<uint32_t>(audioPeakR) * 5U) / 20000U), 0, 5);
