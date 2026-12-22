@@ -101,7 +101,7 @@ inline void playUiSound(UiSoundType type, bool force = false) {
   }
 }
 
-/** @brief Play a 44.1 kHz stereo test chime through the active BT A2DP or I2S/ES8388 output. */
+/** @brief Play a smooth 3-note C5-E5-G5 arpeggio chime through the active BT A2DP or I2S/ES8388 output. */
 inline void playSelectedOutputTestTone() {
   bool useI2s = (config.audio_output == "i2s" || config.audio_output == "es8388") ||
                 (config.audio_output == "auto" && !isBtConnected && i2sOutputReady);
@@ -110,40 +110,81 @@ inline void playSelectedOutputTestTone() {
     playUiSound(UI_SND_WARNING, true);
     return;
   }
+  bool wasPlaying = isPlaying;
+  if (useBt) {
+    if (wasPlaying) return;
+    pcmPrimed = false;
+    pcmMidTrackRecovery = false;
+    pcmRingHead = 0;
+    pcmRingTail = 0;
+    __sync_synchronize();
+  }
+
+  auto pushChunk = [&](const int16_t* chunk, size_t bytes) {
+    if (useBt) {
+      uint32_t waitStart = millis();
+      while (millis() - waitStart < 150) {
+        uint32_t h = pcmRingHead;
+        uint32_t t = pcmRingTail;
+        uint32_t avail = (h >= t) ? (h - t) : (static_cast<uint32_t>(PCM_RING_SIZE) - t + h);
+        uint32_t freeSp = static_cast<uint32_t>(PCM_RING_SIZE) - 4U - avail;
+        if (freeSp >= bytes) break;
+        delay(2);
+      }
+      uint32_t h = pcmRingHead;
+      uint32_t first = min<uint32_t>(bytes, static_cast<uint32_t>(PCM_RING_SIZE) - h);
+      memcpy(pcmRingBuf + h, chunk, first);
+      if (bytes > first) memcpy(pcmRingBuf, reinterpret_cast<const uint8_t*>(chunk) + first, bytes - first);
+      uint32_t nextH = h + static_cast<uint32_t>(bytes);
+      if (nextH >= PCM_RING_SIZE) nextH -= static_cast<uint32_t>(PCM_RING_SIZE);
+      __sync_synchronize();
+      pcmRingHead = nextH;
+    } else {
+      size_t written = 0;
+      i2s_channel_write(i2sTxChan, chunk, bytes, &written, pdMS_TO_TICKS(50));
+    }
+  };
+
+  if (useBt) {
+    isPlaying = true;
+    pcmPrimed = false; // let btAudioDataCallback prime cleanly once half full
+  }
+
   const uint32_t sr = 44100;
-  const uint32_t noteSamples = sr / 8; // 125 ms per note
+  static const float kNotes[3] = { 523.25f, 659.25f, 783.99f }; // C5, E5, G5
+  const uint32_t noteSamples = (sr * 180UL) / 1000UL;
   int16_t chunk[256]; // 128 stereo frames
-  for (int note = 0; note < 2; note++) {
-    float freq = (note == 0) ? 880.0f : 1320.0f;
+  for (int note = 0; note < 3; note++) {
+    float freq = kNotes[note];
     float phase = 0.0f;
     for (uint32_t done = 0; done < noteSamples; done += 128) {
       for (int i = 0; i < 128; i++) {
         uint32_t idx = done + i;
         float t = static_cast<float>(idx) / static_cast<float>(noteSamples);
-        float env = (1.0f - t) * (idx < 256 ? (static_cast<float>(idx) / 256.0f) : 1.0f);
+        float fadeIn = (idx < 600) ? (static_cast<float>(idx) / 600.0f) : 1.0f;
+        float env = fadeIn * (1.0f - t) * (1.0f - t);
         phase += 2.0f * 3.14159265f * freq / static_cast<float>(sr);
-        int16_t s = static_cast<int16_t>(sinf(phase) * 14000.0f * env);
+        int16_t s = static_cast<int16_t>(sinf(phase) * 11000.0f * env);
         chunk[i * 2] = s;
         chunk[i * 2 + 1] = s;
       }
-      if (useBt) {
-        size_t bytes = sizeof(chunk);
-        uint32_t waitStart = millis();
-        while ((PCM_RING_SIZE - (pcmRingHead - pcmRingTail)) <= bytes && millis() - waitStart < 100) delay(1);
-        if ((PCM_RING_SIZE - (pcmRingHead - pcmRingTail)) > bytes) {
-          uint32_t head = pcmRingHead;
-          uint32_t idx = head % PCM_RING_SIZE;
-          uint32_t first = min<uint32_t>(bytes, PCM_RING_SIZE - idx);
-          memcpy(pcmRingBuf + idx, chunk, first);
-          if (bytes > first) memcpy(pcmRingBuf, reinterpret_cast<uint8_t*>(chunk) + first, bytes - first);
-          pcmRingHead = head + bytes;
-          pcmPrimed = true;
-        }
-      } else {
-        size_t written = 0;
-        i2s_channel_write(i2sTxChan, chunk, sizeof(chunk), &written, pdMS_TO_TICKS(50));
-      }
+      pushChunk(chunk, sizeof(chunk));
     }
+  }
+  // 200 ms trailing silence so BT A2DP drains cleanly without ticking
+  memset(chunk, 0, sizeof(chunk));
+  uint32_t silenceChunks = ((sr * 200UL) / 1000UL) / 128UL;
+  for (uint32_t k = 0; k < silenceChunks; k++) pushChunk(chunk, sizeof(chunk));
+
+  if (useBt) {
+    pcmPrimed = true;
+    uint32_t drainStart = millis();
+    while (pcmRingTail != pcmRingHead && millis() - drainStart < 900) delay(5);
+    isPlaying = false;
+    pcmPrimed = false;
+    pcmMidTrackRecovery = false;
+    pcmRingHead = 0;
+    pcmRingTail = 0;
   }
 }
 
